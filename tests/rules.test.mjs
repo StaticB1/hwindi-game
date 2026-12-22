@@ -1,7 +1,7 @@
 // Bot rounds: a scripted driver plays seeded rounds; checks the rules hold.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newGame, step, serveStop, STOPS, SEATS, ROUND_SECONDS, onRoad, stopAt } from '../src/game.js';
+import { newGame, step, serveStop, STOPS, SEATS, ROUND_SECONDS, onRoad, stopAt } from '../public/src/game.js';
 
 // Drive toward a point along the road grid: first along the current road, then turn.
 function towards(k, tx, ty) {

@@ -1,0 +1,7 @@
+{
+  // Free judge link: https://hwindi.statotech.workers.dev (workers.dev, no DNS record).
+  // Only public/ is served; deploy with: npx wrangler deploy (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID from the keys file).
+  "name": "hwindi-game",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./public" }
+}
