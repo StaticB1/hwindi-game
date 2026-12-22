@@ -17,6 +17,17 @@ No build step: plain JavaScript modules and a canvas in public/. Only public/ is
 ## Controls
 
 Arrows or WASD to drive. Space (or tap) at a stop, when slow, to load and drop passengers.
+Some passengers argue the fare: type what you say (name a price, make a promise) or tap a quick reply.
+
+## How AI plays in the game: the fare haggle
+
+About one loading in three, a passenger argues the fare. Each is an invented character (`public/src/haggle.js`)
+with a hidden budget and a higher "stretch" price that kindness, humour or a real offer can unlock. What you type
+goes to `POST /api/haggle` on the game's Worker (`src/worker.js`), which asks a language model on Cloudflare Workers
+AI (Llama 3.3 70B) to answer in character. The game's money rules (`clampReply`) are applied to every reply, so the
+model can voice and judge the argument but never pay more than the stretch, go back on its own offer, or be talked
+into anything by text that tries to give it orders. A daily cap on model calls (a KV counter, 400 a day) bounds the
+cost; past it, or offline, the same rules answer with set lines. The clock stops while you argue.
 
 ## Status
 
@@ -24,7 +35,9 @@ Arrows or WASD to drive. Space (or tap) at a stop, when slow, to load and drop p
   fares, ratings, 3-minute shift, end screen, bot tests, headless browser check.
 - Day 2 (22 Dec 2026): judge link on Cloudflare Workers (free workers.dev address, no DNS record), noindex;
   checked live in headless Chromium, no console errors.
-- Next: voiced passengers and the fare haggle (ElevenLabs and a language model), change in ZiG, rival kombis,
+- Day 3 (22 Dec 2026): the fare haggle, text first: characters with hidden budgets, a language model behind the
+  game's money rules, daily cap, offline fallback; 10 tests; checked in headless Chromium against the live model.
+- Next: voiced passengers (ElevenLabs), change in ZiG, rival kombis,
   daily route events, art and sound pass.
 
 ## Tools and models used, and what each did
@@ -35,5 +48,7 @@ Arrows or WASD to drive. Space (or tap) at a stop, when slow, to load and drop p
 | Playwright (headless Chromium) | Played the game in a real browser to check it runs without errors |
 | Node.js test runner | Runs the scripted-bot rules tests |
 | Cloudflare Workers (static assets) | Hosts the playable judge link |
+| Cloudflare Workers AI, Llama 3.3 70B Instruct (fp8 fast) | Plays the passengers in the fare haggle, live in the game |
+| Cloudflare Workers KV | Counts model calls a day, for the cost cap |
 
 This table grows with the game; every tool and model used is listed here.

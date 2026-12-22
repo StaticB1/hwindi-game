@@ -1,4 +1,5 @@
-import { W, H, ROAD, ROADS_X, ROADS_Y, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating } from './game.js';
+import { W, H, ROAD, ROADS_X, ROADS_Y, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating, endHaggle } from './game.js';
+import { persona, money, parseOffer, localReply, applyReply } from './haggle.js';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -18,7 +19,96 @@ function say(text) {
   $('msg').textContent = text;
 }
 
+// The fare haggle. The passenger's replies come from the Worker (a language model behind the game's
+// money rules); if it cannot be reached, the same rules reply on their own with set lines.
+let hagOpen = null;
+let busy = false;
+
+function hline(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  $('hlog').append(d);
+  $('hlog').scrollTop = 1e6;
+}
+
+function quick() {
+  const h = g.haggle;
+  const q = $('hquick');
+  q.replaceChildren();
+  const add = (label, said, alt) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    if (alt) b.className = 'alt';
+    b.onclick = () => talk(said);
+    q.append(b);
+  };
+  add(`Deal, ${money(h.last)}`, `Okay, ${money(h.last)}. Deal.`, false);
+  const mid = Math.round(((h.last + h.fare) / 2) * 20) / 20;
+  if (mid > h.last && mid < h.fare) add(`Meet me at ${money(mid)}`, `Let us meet in the middle, ${money(mid)}.`, true);
+  add(`${money(h.fare)}, it is the fare`, `It is ${money(h.fare)}, everybody pays ${money(h.fare)}.`, true);
+}
+
+function openHaggle() {
+  const h = g.haggle;
+  hagOpen = h;
+  const p = persona(h.persona);
+  $('hwho').textContent = `${p.name}, going to ${stopName[h.to]}`;
+  $('hlog').replaceChildren();
+  hline('them', `${money(h.fare)} to ${stopName[h.to]}? No, no. I have ${money(h.last)}.`);
+  $('haggle').classList.add('on');
+  quick();
+  $('hsay').value = '';
+  $('hsay').focus();
+  say('A passenger is arguing the fare. The clock waits.');
+}
+
+async function talk(said) {
+  const h = g.haggle;
+  if (!h || busy || !String(said).trim()) return;
+  busy = true;
+  hline('you', said);
+  const offer = /deal/i.test(said) && parseOffer(said) == null ? h.last : parseOffer(said);
+  let reply;
+  if (offer != null && offer <= h.last) {
+    reply = { decision: 'accept', price: offer, line: 'Ngiyabonga! Now drive.' }; // they get their own price
+  } else {
+    try {
+      const r = await fetch('api/haggle', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ haggle: h, said }),
+      });
+      if (!r.ok) throw new Error(r.status);
+      reply = await r.json();
+    } catch {
+      reply = localReply(h, offer);
+    }
+  }
+  hline('them', reply.line);
+  const state = applyReply(h, said, reply);
+  busy = false;
+  if (state === 'open') return quick();
+  $('hquick').replaceChildren();
+  setTimeout(() => {
+    endHaggle(g);
+    hagOpen = null;
+    $('haggle').classList.remove('on');
+    $('hsay').blur();
+    say(state === 'deal' ? `Deal: ${money(reply.price)}. Drive on!` : 'The passenger got off. Seat empty.');
+  }, 1100);
+}
+
+$('hform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('hsay').value;
+  $('hsay').value = '';
+  talk(v);
+});
+
 function action() {
+  if (g.haggle) return;
   if (!g.started) {
     g.started = true;
     say('Town! Town! One dollar! Pick up at the stops.');
@@ -39,6 +129,7 @@ function action() {
 }
 
 addEventListener('keydown', (e) => {
+  if (g.haggle) return; // typing into the haggle box
   keys[e.code] = true;
   if (e.code === 'Space') {
     e.preventDefault();
@@ -127,6 +218,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(g, input(), dt);
+  if (g.haggle && hagOpen !== g.haggle) {
+    for (const k in keys) keys[k] = false;
+    g.kombi.vx = g.kombi.vy = 0;
+    openHaggle();
+  }
   draw();
   requestAnimationFrame(frame);
 }

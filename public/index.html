@@ -11,6 +11,19 @@
     #hud { display: flex; gap: 18px; font-size: 15px; }
     #msg { min-height: 1.4em; font-size: 15px; color: #ffd36b; text-align: center; max-width: 960px; }
     .key { opacity: .7; font-size: 13px; }
+    #stage { position: relative; }
+    #haggle { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, 94%);
+      background: rgba(20, 17, 15, .94); border: 2px solid #e8a33d; border-radius: 10px; padding: 12px 14px; display: none; }
+    #haggle.on { display: block; }
+    #hwho { font-weight: 600; color: #ffd36b; }
+    #hlog { max-height: 150px; overflow-y: auto; margin: 8px 0; font-size: 15px; line-height: 1.35; }
+    #hlog .you { color: #9ad1f0; }
+    #hlog .them::before { content: "“"; } #hlog .them::after { content: "”"; }
+    #hform { display: flex; gap: 6px; }
+    #hsay { flex: 1; font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #6b5f50; background: #2b2620; color: #f4ead8; }
+    #haggle button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 0; background: #e8a33d; color: #14110f; cursor: pointer; }
+    #haggle button.alt { background: #4a4540; color: #f4ead8; }
+    #hquick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -18,9 +31,17 @@
     <div id="hud">
       <span id="time">3:00</span><span id="cash">$0.00</span><span id="seats">0/14 seats</span><span id="mood">Rating 5.0</span>
     </div>
-    <canvas id="game" width="960" height="600" aria-label="Hwindi game"></canvas>
+    <div id="stage">
+      <canvas id="game" width="960" height="600" aria-label="Hwindi game"></canvas>
+      <div id="haggle" role="dialog" aria-label="Fare argument">
+        <div id="hwho"></div>
+        <div id="hlog" aria-live="polite"></div>
+        <form id="hform"><input id="hsay" maxlength="200" autocomplete="off" placeholder="Say something, name your price…"><button>Say</button></form>
+        <div id="hquick"></div>
+      </div>
+    </div>
     <div id="msg">Press Space or tap to start the round.</div>
-    <div class="key">Arrows or WASD to drive. Stop at a stop (Space) to load and drop passengers.</div>
+    <div class="key">Arrows or WASD to drive. Stop at a stop (Space) to load and drop passengers. Some passengers argue the fare: talk them up.</div>
   </div>
   <script type="module" src="src/main.js"></script>
 </body>

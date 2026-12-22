@@ -1,5 +1,6 @@
 // Hwindi game rules, with no drawing, so tests and bots can run them in Node.
 // The city, its stops and its people are invented for this game.
+import { makeHaggler } from './haggle.js';
 
 export const W = 960;
 export const H = 600;
@@ -55,6 +56,8 @@ export function newGame(seed = 1) {
     nextSpawn: 0,
     events: [], // what happened, for the screen and the voice later
     pid: 0,
+    haggle: null, // an open fare argument; the clock stops while it is on
+    haggles: 0,
   };
 }
 
@@ -81,6 +84,26 @@ export function rating(g) {
   return g.ratings.reduce((a, b) => a + b, 0) / g.ratings.length;
 }
 
+export const HAGGLE_CHANCE = 0.35; // share of loadings where one passenger argues the fare
+export const HAGGLE_MAX = 6; // at most this many arguments a shift
+
+// Settle an open haggle (see haggle.js applyReply): a deal sets the fare, a walk-off empties the seat.
+export function endHaggle(g) {
+  const h = g.haggle;
+  if (!h) return;
+  const p = g.aboard.find((x) => x.id === h.pid);
+  if (p && h.result && h.result.deal) {
+    p.fare = h.result.price;
+    p.haggled = true;
+    g.events.push({ t: g.t, kind: 'deal', pid: p.id, price: p.fare });
+  } else if (p) {
+    g.aboard = g.aboard.filter((x) => x.id !== p.id);
+    g.ratings.push(2);
+    g.events.push({ t: g.t, kind: 'gotoff', pid: p.id });
+  }
+  g.haggle = null;
+}
+
 export function stopAt(x, y) {
   return STOPS.find((s) => Math.hypot(s.x - x, s.y - y) <= STOP_RADIUS) || null;
 }
@@ -103,6 +126,11 @@ export function serveStop(g) {
   const on = g.waiting[s.id].splice(0, room);
   for (const p of on) p.boardedAt = g.t;
   g.aboard.push(...on);
+  if (on.length && g.haggles < HAGGLE_MAX && g.rand() < HAGGLE_CHANCE) {
+    const p = on[Math.floor(g.rand() * on.length)];
+    g.haggle = { pid: p.id, to: p.to, ...makeHaggler(g.rand, p.fare) };
+    g.haggles += 1;
+  }
   if (off.length || on.length) g.events.push({ t: g.t, kind: 'stop', stop: s.id, off: off.length, on: on.length });
   return { stop: s, off, on };
 }
@@ -113,7 +141,7 @@ const DRAG = 3.2;
 
 // input: { up, down, left, right } booleans. dt in seconds.
 export function step(g, input, dt) {
-  if (!g.started || g.over) return;
+  if (!g.started || g.over || g.haggle) return;
   g.t += dt;
   if (g.t >= ROUND_SECONDS) {
     g.t = ROUND_SECONDS;
