@@ -1,0 +1,167 @@
+// Hwindi game rules, with no drawing, so tests and bots can run them in Node.
+// The city, its stops and its people are invented for this game.
+
+export const W = 960;
+export const H = 600;
+export const ROAD = 44; // road width in pixels
+export const ROADS_X = [120, 360, 600, 840];
+export const ROADS_Y = [100, 300, 500];
+export const SEATS = 14;
+export const ROUND_SECONDS = 180;
+export const STOP_RADIUS = 34;
+
+export const STOPS = [
+  { id: 'rank', name: 'Rank', x: 120, y: 100 },
+  { id: 'market', name: 'Market', x: 600, y: 100 },
+  { id: 'clinic', name: 'Clinic', x: 840, y: 300 },
+  { id: 'college', name: 'College', x: 360, y: 300 },
+  { id: 'flats', name: 'Flats', x: 120, y: 500 },
+  { id: 'mall', name: 'Mall', x: 600, y: 500 },
+  { id: 'depot', name: 'Depot', x: 840, y: 100 },
+  { id: 'church', name: 'Church', x: 360, y: 500 },
+];
+
+// Small seeded random generator (mulberry32), so a round can be replayed.
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function onRoad(x, y) {
+  const half = ROAD / 2;
+  if (x < half || x > W - half || y < half || y > H - half) return false;
+  return ROADS_X.some((rx) => Math.abs(x - rx) <= half) || ROADS_Y.some((ry) => Math.abs(y - ry) <= half);
+}
+
+export function newGame(seed = 1) {
+  return {
+    seed,
+    rand: rng(seed),
+    t: 0,
+    over: false,
+    started: false,
+    kombi: { x: 120, y: 100, vx: 0, vy: 0, dir: 0 },
+    aboard: [], // passengers in seats
+    waiting: Object.fromEntries(STOPS.map((s) => [s.id, []])),
+    cash: 0,
+    delivered: 0,
+    ratings: [],
+    nextSpawn: 0,
+    events: [], // what happened, for the screen and the voice later
+    pid: 0,
+  };
+}
+
+const PATIENCE = [25, 45]; // seconds a waiting passenger waits before walking off
+const RIDE_PATIENCE = 60; // seconds before a rider is unhappy
+
+function spawn(g) {
+  const from = STOPS[Math.floor(g.rand() * STOPS.length)];
+  let to = from;
+  while (to.id === from.id) to = STOPS[Math.floor(g.rand() * STOPS.length)];
+  const fare = g.rand() < 0.25 ? 0.5 : 1; // short trips and students pay less
+  g.waiting[from.id].push({
+    id: ++g.pid,
+    from: from.id,
+    to: to.id,
+    fare,
+    patience: PATIENCE[0] + g.rand() * (PATIENCE[1] - PATIENCE[0]),
+    boardedAt: null,
+  });
+}
+
+export function rating(g) {
+  if (!g.ratings.length) return 5;
+  return g.ratings.reduce((a, b) => a + b, 0) / g.ratings.length;
+}
+
+export function stopAt(x, y) {
+  return STOPS.find((s) => Math.hypot(s.x - x, s.y - y) <= STOP_RADIUS) || null;
+}
+
+// Load and unload at the stop the kombi is on. Returns what changed.
+export function serveStop(g) {
+  const k = g.kombi;
+  if (Math.hypot(k.vx, k.vy) > 20) return null; // must slow down first
+  const s = stopAt(k.x, k.y);
+  if (!s) return null;
+  const off = g.aboard.filter((p) => p.to === s.id);
+  g.aboard = g.aboard.filter((p) => p.to !== s.id);
+  for (const p of off) {
+    g.cash += p.fare;
+    g.delivered += 1;
+    const ride = g.t - p.boardedAt;
+    g.ratings.push(ride <= RIDE_PATIENCE ? 5 : ride <= RIDE_PATIENCE * 1.5 ? 4 : 2);
+  }
+  const room = SEATS - g.aboard.length;
+  const on = g.waiting[s.id].splice(0, room);
+  for (const p of on) p.boardedAt = g.t;
+  g.aboard.push(...on);
+  if (off.length || on.length) g.events.push({ t: g.t, kind: 'stop', stop: s.id, off: off.length, on: on.length });
+  return { stop: s, off, on };
+}
+
+const ACCEL = 420;
+const MAX_SPEED = 230;
+const DRAG = 3.2;
+
+// input: { up, down, left, right } booleans. dt in seconds.
+export function step(g, input, dt) {
+  if (!g.started || g.over) return;
+  g.t += dt;
+  if (g.t >= ROUND_SECONDS) {
+    g.t = ROUND_SECONDS;
+    g.over = true;
+    g.events.push({ t: g.t, kind: 'end' });
+    return;
+  }
+  // passengers
+  g.nextSpawn -= dt;
+  while (g.nextSpawn <= 0) {
+    spawn(g);
+    g.nextSpawn += 1.2 + g.rand() * 1.6;
+  }
+  for (const s of STOPS) {
+    const q = g.waiting[s.id];
+    for (const p of q) p.patience -= dt;
+    const left = q.filter((p) => p.patience <= 0);
+    if (left.length) {
+      g.waiting[s.id] = q.filter((p) => p.patience > 0);
+      for (let i = 0; i < left.length; i++) g.ratings.push(3);
+      g.events.push({ t: g.t, kind: 'walked', stop: s.id, n: left.length });
+    }
+  }
+  // driving
+  const k = g.kombi;
+  const ax = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const ay = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+  k.vx += ax * ACCEL * dt - k.vx * DRAG * dt;
+  k.vy += ay * ACCEL * dt - k.vy * DRAG * dt;
+  const sp = Math.hypot(k.vx, k.vy);
+  if (sp > MAX_SPEED) {
+    k.vx *= MAX_SPEED / sp;
+    k.vy *= MAX_SPEED / sp;
+  }
+  const nx = k.x + k.vx * dt;
+  const ny = k.y + k.vy * dt;
+  if (onRoad(nx, ny)) {
+    k.x = nx;
+    k.y = ny;
+  } else if (onRoad(nx, k.y)) {
+    k.x = nx;
+    k.vy = 0;
+  } else if (onRoad(k.x, ny)) {
+    k.y = ny;
+    k.vx = 0;
+  } else {
+    k.vx = 0;
+    k.vy = 0;
+  }
+  if (sp > 5) k.dir = Math.atan2(k.vy, k.vx);
+}
