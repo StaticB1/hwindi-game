@@ -16,7 +16,7 @@ No build step: plain JavaScript modules and a canvas in public/. Only public/ is
 
 ## Controls
 
-Arrows or WASD to drive. Space (or tap) at a stop, when slow, to load and drop passengers.
+Arrows or WASD to drive, or hold a finger (or the mouse) where you want to go. Space (or a quick tap) at a stop, when slow, to load and drop passengers.
 Some passengers argue the fare: type what you say (name a price, make a promise) or tap a quick reply.
 
 ## How AI plays in the game: the fare haggle
@@ -34,6 +34,16 @@ an argument costs nothing; each reply is spoken through `POST /api/voice` on the
 Deepgram Aura-2, a different speaker per passenger, 600 a day). Past the cap or offline the words show without sound.
 The Sound button or M turns the voices off, and the choice is remembered.
 
+## Change, rivals and the day's event
+
+- **Change in ZiG** (`public/src/change.js`): some passengers pay with a US dollar note, and there are no US coins, so you
+  pick the right change in ZiG while the clock runs. Short-change them and you keep the difference but lose rating; the
+  score counts money only as far as your rating holds. The rate is a dated snapshot of the Reserve Bank of Zimbabwe's
+  official rate, read from our own ZimRate site: 26.3479 on 21 December 2026.
+- **Rival kombis** (`public/src/rivals.js`): two scripted drivers go for the longest queue. They are plain rules, not AI.
+- **Daily event** (`public/src/events.js`): one a day, the same for everyone (UTC). `?event=rain`, `market`,
+  `checkpoint`, `fuel`, `exams` or `clear` picks one.
+
 ## Status
 
 - Day 1 (22 Dec 2026): city grid, 8 stops, kombi driving on the roads, passengers with destinations and patience,
@@ -45,16 +55,18 @@ The Sound button or M turns the voices off, and the choice is remembered.
 - Day 4 (23 Dec 2026): voiced passengers: a greeting file per character and live spoken replies, daily cap,
   mute button (M); 11 tests; checked in headless Chromium against the live Worker (greeting and reply audio 200,
   no console errors).
+- Day 5 (23 Dec 2026): change in ZiG, two rival kombis, a route event a day, a score, hold-to-steer on phones;
+  16 tests; `scripts/check-browser.mjs` plays it at laptop and phone size.
 - Next: move the voices to ElevenLabs once the hackathon's Creator code arrives (its side prize is for ElevenLabs
-  builds), change in ZiG, rival kombis,
-  daily route events, art and sound pass.
+  builds), art and sound pass.
 
 ## Tools and models used, and what each did
 
 | Tool | What it did |
 | --- | --- |
-| Claude Code (Claude Opus 5.5) | Wrote the game code, tests and this README |
+| Claude Code (Claude Opus 5.5, then Opus 5.6 from day 5) | Wrote the game code, tests and this README |
 | Playwright (headless Chromium) | Played the game in a real browser to check it runs without errors |
+| ZimRate (our own site, built before the hackathon) | Source of the dated USD to ZiG rate used for change |
 | Node.js test runner | Runs the scripted-bot rules tests |
 | Cloudflare Workers (static assets) | Hosts the playable judge link |
 | Cloudflare Workers AI, Llama 3.3 70B Instruct (fp8 fast) | Plays the passengers in the fare haggle, live in the game |

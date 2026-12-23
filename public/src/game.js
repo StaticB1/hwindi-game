@@ -1,6 +1,9 @@
 // Hwindi game rules, with no drawing, so tests and bots can run them in Node.
 // The city, its stops and its people are invented for this game.
 import { makeHaggler } from './haggle.js';
+import { makeChange, settleChange, CHANGE_CHANCE, CHANGE_MAX } from './change.js';
+import { makeRivals, stepRivals } from './rivals.js';
+import { EVENTS, CHECK_SPEED, FINE } from './events.js';
 
 export const W = 960;
 export const H = 600;
@@ -40,7 +43,7 @@ export function onRoad(x, y) {
   return ROADS_X.some((rx) => Math.abs(x - rx) <= half) || ROADS_Y.some((ry) => Math.abs(y - ry) <= half);
 }
 
-export function newGame(seed = 1) {
+export function newGame(seed = 1, event = EVENTS[0]) {
   return {
     seed,
     rand: rng(seed),
@@ -58,6 +61,12 @@ export function newGame(seed = 1) {
     pid: 0,
     haggle: null, // an open fare argument; the clock stops while it is on
     haggles: 0,
+    change: null, // a passenger waiting for change; the clock keeps running, the kombi stands
+    changes: 0,
+    rivals: makeRivals(),
+    event, // today's route event
+    fined: 0,
+    inZone: false,
   };
 }
 
@@ -67,6 +76,7 @@ const RIDE_PATIENCE = 60; // seconds before a rider is unhappy
 function spawn(g) {
   const from = STOPS[Math.floor(g.rand() * STOPS.length)];
   let to = from;
+  if (g.event.busy && g.rand() < 0.45) to = STOPS.find((s) => s.id === g.event.busy);
   while (to.id === from.id) to = STOPS[Math.floor(g.rand() * STOPS.length)];
   const fare = g.rand() < 0.25 ? 0.5 : 1; // short trips and students pay less
   g.waiting[from.id].push({
@@ -74,7 +84,7 @@ function spawn(g) {
     from: from.id,
     to: to.id,
     fare,
-    patience: PATIENCE[0] + g.rand() * (PATIENCE[1] - PATIENCE[0]),
+    patience: (PATIENCE[0] + g.rand() * (PATIENCE[1] - PATIENCE[0])) * (g.event.patience || 1),
     boardedAt: null,
   });
 }
@@ -83,6 +93,9 @@ export function rating(g) {
   if (!g.ratings.length) return 5;
   return g.ratings.reduce((a, b) => a + b, 0) / g.ratings.length;
 }
+
+// The shift's score: money counts, but only as far as passengers would ride with you again.
+export const score = (g) => Math.round(g.cash * 20 * rating(g));
 
 export const HAGGLE_CHANCE = 0.35; // share of loadings where one passenger argues the fare
 export const HAGGLE_MAX = 6; // at most this many arguments a shift
@@ -104,6 +117,18 @@ export function endHaggle(g) {
   g.haggle = null;
 }
 
+// Give change: given is the ZiG handed over, or null when the player was too slow.
+export function endChange(g, given) {
+  const c = g.change;
+  if (!c) return null;
+  const r = settleChange(c, given);
+  g.cash = Math.max(0, g.cash + r.cash);
+  g.ratings.push(r.rating);
+  g.events.push({ t: g.t, kind: 'change', how: r.kind, pid: c.pid });
+  g.change = null;
+  return r;
+}
+
 export function stopAt(x, y) {
   return STOPS.find((s) => Math.hypot(s.x - x, s.y - y) <= STOP_RADIUS) || null;
 }
@@ -111,6 +136,7 @@ export function stopAt(x, y) {
 // Load and unload at the stop the kombi is on. Returns what changed.
 export function serveStop(g) {
   const k = g.kombi;
+  if (g.haggle || g.change) return null; // finish with this passenger first
   if (Math.hypot(k.vx, k.vy) > 20) return null; // must slow down first
   const s = stopAt(k.x, k.y);
   if (!s) return null;
@@ -131,6 +157,10 @@ export function serveStop(g) {
     g.haggle = { pid: p.id, to: p.to, ...makeHaggler(g.rand, p.fare) };
     g.haggles += 1;
   }
+  if (off.length && !g.haggle && g.changes < CHANGE_MAX && g.rand() < CHANGE_CHANCE) {
+    g.change = makeChange(g.rand, off[Math.floor(g.rand() * off.length)]);
+    g.changes += 1;
+  }
   if (off.length || on.length) g.events.push({ t: g.t, kind: 'stop', stop: s.id, off: off.length, on: on.length });
   return { stop: s, off, on };
 }
@@ -145,6 +175,7 @@ export function step(g, input, dt) {
   g.t += dt;
   if (g.t >= ROUND_SECONDS) {
     g.t = ROUND_SECONDS;
+    g.change = null;
     g.over = true;
     g.events.push({ t: g.t, kind: 'end' });
     return;
@@ -165,16 +196,26 @@ export function step(g, input, dt) {
       g.events.push({ t: g.t, kind: 'walked', stop: s.id, n: left.length });
     }
   }
-  // driving
   const k = g.kombi;
+  const here = stopAt(k.x, k.y);
+  stepRivals(g, STOPS, here && here.id, dt);
+  if (g.change) {
+    g.change.left -= dt;
+    if (g.change.left <= 0) endChange(g, null);
+    k.vx = k.vy = 0;
+    return;
+  }
+  // driving
+  const drag = g.event.drag || DRAG;
+  const top = g.event.maxSpeed || MAX_SPEED;
   const ax = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const ay = (input.down ? 1 : 0) - (input.up ? 1 : 0);
-  k.vx += ax * ACCEL * dt - k.vx * DRAG * dt;
-  k.vy += ay * ACCEL * dt - k.vy * DRAG * dt;
+  k.vx += ax * ACCEL * dt - k.vx * drag * dt;
+  k.vy += ay * ACCEL * dt - k.vy * drag * dt;
   const sp = Math.hypot(k.vx, k.vy);
-  if (sp > MAX_SPEED) {
-    k.vx *= MAX_SPEED / sp;
-    k.vy *= MAX_SPEED / sp;
+  if (sp > top) {
+    k.vx *= top / sp;
+    k.vy *= top / sp;
   }
   const nx = k.x + k.vx * dt;
   const ny = k.y + k.vy * dt;
@@ -192,4 +233,16 @@ export function step(g, input, dt) {
     k.vy = 0;
   }
   if (sp > 5) k.dir = Math.atan2(k.vy, k.vx);
+  // the roadside check: one fine each time you pass through it too fast
+  const z = g.event.zone;
+  if (z) {
+    const inside = Math.hypot(k.x - z.x, k.y - z.y) <= z.r;
+    if (!inside) g.inZone = false;
+    else if (!g.inZone && Math.hypot(k.vx, k.vy) > CHECK_SPEED) {
+      g.inZone = true;
+      g.fined += 1;
+      g.cash = Math.max(0, g.cash - FINE);
+      g.events.push({ t: g.t, kind: 'fine' });
+    }
+  }
 }

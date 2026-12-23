@@ -16,6 +16,13 @@
     #haggle { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, 94%);
       background: rgba(20, 17, 15, .94); border: 2px solid #e8a33d; border-radius: 10px; padding: 12px 14px; display: none; }
     #haggle.on { display: block; }
+    #change { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); width: min(480px, 94%); box-sizing: border-box;
+      background: rgba(20, 17, 15, .94); border: 2px solid #9ad1f0; border-radius: 10px; padding: 12px 14px; display: none; }
+    #change.on { display: block; }
+    #chopts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    #chopts button { flex: 1; min-height: 44px; font: inherit; font-weight: 600; border: 0; border-radius: 6px; background: #e8a33d; color: #14110f; cursor: pointer; }
+    #chbar { height: 5px; background: #9ad1f0; border-radius: 3px; }
+    #today { font-size: 14px; text-align: center; max-width: 960px; }
     #hwho { font-weight: 600; color: #ffd36b; }
     #hlog { max-height: 150px; overflow-y: auto; margin: 8px 0; font-size: 15px; line-height: 1.35; }
     #hlog .you { color: #9ad1f0; }
@@ -32,8 +39,14 @@
     <div id="hud">
       <span id="time">3:00</span><span id="cash">$0.00</span><span id="seats">0/14 seats</span><span id="mood">Rating 5.0</span><button id="mute" type="button" aria-pressed="false">Sound on</button>
     </div>
+    <div id="today"></div>
     <div id="stage">
       <canvas id="game" width="960" height="600" aria-label="Hwindi game"></canvas>
+      <div id="change" role="dialog" aria-label="Give change">
+        <div id="chtext" aria-live="polite"></div>
+        <div id="chopts"></div>
+        <div id="chbar"></div>
+      </div>
       <div id="haggle" role="dialog" aria-label="Fare argument">
         <div id="hwho"></div>
         <div id="hlog" aria-live="polite"></div>
@@ -42,7 +55,8 @@
       </div>
     </div>
     <div id="msg">Press Space or tap to start the round.</div>
-    <div class="key">Arrows or WASD to drive. Stop at a stop (Space) to load and drop passengers. Some passengers argue the fare: talk them up. M turns the voices on or off.</div>
+    <div class="key">Arrows or WASD to drive, or hold your finger where you want to go. Stop at a stop (Space or a quick tap) to load and drop passengers. Some passengers argue the fare: talk them up. Press 1, 2 or 3 to give change. M turns the voices on or off.</div>
+    <div class="key" id="rate"></div>
   </div>
   <script type="module" src="src/main.js"></script>
 </body>

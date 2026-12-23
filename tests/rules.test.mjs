@@ -17,9 +17,9 @@ function towards(k, tx, ty) {
   return inp;
 }
 
-function playRound(seed) {
+function playRound(seed, event) {
   // the bot argues with the rules alone: it always asks the full fare
-  const g = newGame(seed);
+  const g = newGame(seed, event);
   g.started = true;
   let target = 0;
   const dt = 1 / 30;
@@ -31,6 +31,11 @@ function playRound(seed) {
       endHaggle(g);
       continue;
     }
+    if (g.change) {
+      endChange(g, g.change.right);
+      continue;
+    }
+    for (const v of g.rivals) assert.ok(onRoad(v.x, v.y), `${v.name} off road at ${v.x},${v.y}`);
     const s = STOPS[target];
     const k = g.kombi;
     const near = Math.hypot(s.x - k.x, s.y - k.y) < 20;
@@ -76,7 +81,9 @@ test('cannot load while moving fast', () => {
 
 // The fare haggle: the rules every reply keeps, whoever writes it.
 import { makeHaggler, clampReply, localReply, parseOffer, applyReply, modelMessages } from '../public/src/haggle.js';
-import { endHaggle, rng } from '../public/src/game.js';
+import { endHaggle, endChange, rng } from '../public/src/game.js';
+import { makeChange, settleChange, zig, RATE } from '../public/src/change.js';
+import { EVENTS, eventFor } from '../public/src/events.js';
 import { readHaggle, parseModel } from '../src/worker.js';
 
 test('offers are read from what the player says', () => {
@@ -157,4 +164,80 @@ test('every passenger has a voice and a greeting file; the voice route takes onl
     { persona: 'gogo', text: '' }, { persona: 'gogo', text: 'x'.repeat(221) }, { persona: ['gogo'], text: 'hi' }]) {
     assert.equal(readVoice(bad), null, JSON.stringify(bad));
   }
+});
+
+test('change in ZiG: one right answer, short pays now and costs rating, slow loses the fare', () => {
+  const r = rng(21);
+  for (let i = 0; i < 1000; i++) {
+    const c = makeChange(r, { id: 1, fare: Math.max(0.1, Math.round(r() * 20) / 20) });
+    assert.ok(c.note > c.fare);
+    assert.equal(c.right, zig(c.note - c.fare));
+    assert.equal(new Set(c.options).size, 3);
+    assert.ok(c.options.includes(c.right));
+    assert.ok(Math.min(...c.options) >= 0 || c.right < 4, JSON.stringify(c));
+    const [lo, , hi] = [...c.options].sort((a, b) => a - b);
+    assert.ok(settleChange(c, lo).cash > 0 && settleChange(c, lo).rating === 1);
+    assert.ok(settleChange(c, hi).cash < 0);
+    assert.deepEqual(settleChange(c, c.right), { kind: 'right', cash: 0, rating: 5 });
+    assert.equal(settleChange(c, null).cash, -c.fare);
+  }
+  assert.ok(RATE.zigPerUsd > 1 && /^\d{4}-\d\d-\d\d$/.test(RATE.date));
+});
+
+test('the clock runs while you count change, the kombi stands, and too slow closes it', () => {
+  const g = newGame(4);
+  g.started = true;
+  g.cash = 5;
+  g.change = makeChange(rng(1), { id: 1, fare: 1 });
+  step(g, { right: true }, 0.5);
+  assert.equal(g.t, 0.5);
+  assert.equal(g.kombi.x, 120);
+  assert.equal(serveStop(g), null);
+  for (let i = 0; i < 30; i++) step(g, {}, 0.5);
+  assert.equal(g.change, null);
+  assert.equal(g.cash, 4);
+});
+
+test('rivals take waiting passengers, but not at the stop you stand at', () => {
+  const g = newGame(4);
+  g.started = true;
+  const people = () => Array.from({ length: 6 }, (_, i) => ({ id: 100 + i, to: 'mall', fare: 1, patience: 99 }));
+  Object.assign(g.rivals[0], { x: 120, y: 100, to: 'rank', wait: 0 });
+  g.waiting.rank = people();
+  step(g, {}, 0.01);
+  assert.equal(g.rivals[0].took, 0);
+  Object.assign(g.rivals[0], { x: 600, y: 100, to: 'market', wait: 0 });
+  g.waiting.market = people();
+  step(g, {}, 0.01);
+  assert.equal(g.rivals[0].took, 5);
+});
+
+test('every event gives a playable round, and a day has one event for everyone', () => {
+  for (const e of EVENTS) {
+    let cash = 0;
+    for (let seed = 1; seed <= 5; seed++) cash += playRound(seed, e).cash;
+    assert.ok(cash > 0, e.id);
+  }
+  assert.equal(eventFor(new Date('2026-12-23T00:00:00Z')).id, eventFor(new Date('2026-12-23T23:59:00Z')).id);
+  const week = new Set([...Array(6)].map((_, i) => eventFor(new Date(Date.UTC(2026, 11, 23 + i))).id));
+  assert.equal(week.size, EVENTS.length);
+});
+
+test('the check fines a fast kombi once a pass and leaves a slow one alone', () => {
+  const zone = EVENTS.find((e) => e.id === 'checkpoint');
+  const drive = (v) => {
+    const g = newGame(1, zone);
+    g.started = true;
+    g.cash = 3;
+    g.kombi.x = 420;
+    g.kombi.y = 300;
+    for (let i = 0; i < 200 && g.kombi.x < 540; i++) {
+      g.kombi.vx = v;
+      step(g, {}, 1 / 30);
+    }
+    return g;
+  };
+  assert.equal(drive(200).fined, 1);
+  assert.equal(drive(200).cash, 2);
+  assert.equal(drive(80).fined, 0);
 });
