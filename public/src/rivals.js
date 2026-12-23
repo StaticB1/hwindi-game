@@ -1,8 +1,8 @@
 // Rival kombis, driven by a short script. They go for the longest queue, keep to the roads and take
 // passengers you were too slow to reach. They never load at a stop you are already standing at.
-export const RIVAL_SEATS = 5; // most they take at one stop
+export const RIVAL_SEATS = 3; // most they take at one stop
 const SPEED = 125;
-const LOAD_SECONDS = 1.6;
+const LOAD_SECONDS = 4.5; // set by scripts/balance.mjs: at 1.6 the two of them took two passengers in three
 
 export function makeRivals() {
   return [

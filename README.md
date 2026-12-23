@@ -10,6 +10,7 @@ The city, its stops, its people, art and sound are all made for this game.
 
     npm start        # serves public/ at http://localhost:8090
     npm test         # rules tests: a scripted bot plays 20 seeded rounds
+    node scripts/balance.mjs   # 1,008 bot rounds: how scores spread by driver and by daily event
     npx wrangler deploy   # puts public/ live at https://hwindi-game.statotech.workers.dev (noindex)
 
 No build step: plain JavaScript modules and a canvas in public/. Only public/ is served.
@@ -66,7 +67,11 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
 - Day 6 (23 Dec 2026): the city drawn in full (`public/src/art.js`), sound and a short thumb-piano loop made in the
   browser (`public/src/sound.js`), a start card that teaches the game, an end card, a closer view that follows the kombi
   on phones with signs pointing to stops off the screen, rain and evening light; 16 tests; checked at laptop and phone size.
-- Next: 1,000 seeded bot rounds for balance (day 8 of the plan), then the blind judge. Move the voices to ElevenLabs once
+- Day 7 (23 Dec 2026): balance. `node scripts/balance.mjs` plays 1,008 seeded rounds with four scripted drivers on every
+  daily event and prints the spread of scores. It found three faults, now fixed: rain made the kombi faster instead of only
+  sliding, the fuel day changed nothing, and the two rivals took two passengers in three. A driver who plans now carries
+  more people than either rival; planning and fair play beats short-changing, which beats driving in a circle. 17 tests.
+- Next: the PDF, cover and video, then the blind judge. Move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 
 ## Tools and models used, and what each did

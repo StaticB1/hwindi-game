@@ -165,8 +165,8 @@ export function serveStop(g) {
   return { stop: s, off, on };
 }
 
+// Speed settles where the push equals the drag: ACCEL / DRAG, about 131 pixels a second on a dry road.
 const ACCEL = 420;
-const MAX_SPEED = 230;
 const DRAG = 3.2;
 
 // input: { up, down, left, right } booleans. dt in seconds.
@@ -207,16 +207,12 @@ export function step(g, input, dt) {
   }
   // driving
   const drag = g.event.drag || DRAG;
-  const top = g.event.maxSpeed || MAX_SPEED;
+  const accel = g.event.accel || ACCEL;
   const ax = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const ay = (input.down ? 1 : 0) - (input.up ? 1 : 0);
-  k.vx += ax * ACCEL * dt - k.vx * drag * dt;
-  k.vy += ay * ACCEL * dt - k.vy * drag * dt;
+  k.vx += ax * accel * dt - k.vx * drag * dt;
+  k.vy += ay * accel * dt - k.vy * drag * dt;
   const sp = Math.hypot(k.vx, k.vy);
-  if (sp > top) {
-    k.vx *= top / sp;
-    k.vy *= top / sp;
-  }
   const nx = k.x + k.vx * dt;
   const ny = k.y + k.vy * dt;
   if (onRoad(nx, ny)) {

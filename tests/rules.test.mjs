@@ -209,7 +209,7 @@ test('rivals take waiting passengers, but not at the stop you stand at', () => {
   Object.assign(g.rivals[0], { x: 600, y: 100, to: 'market', wait: 0 });
   g.waiting.market = people();
   step(g, {}, 0.01);
-  assert.equal(g.rivals[0].took, 5);
+  assert.equal(g.rivals[0].took, 3);
 });
 
 test('every event gives a playable round, and a day has one event for everyone', () => {
@@ -240,4 +240,24 @@ test('the check fines a fast kombi once a pass and leaves a slow one alone', () 
   assert.equal(drive(200).fined, 1);
   assert.equal(drive(200).cash, 2);
   assert.equal(drive(80).fined, 0);
+});
+
+test('rain slides without being faster than a dry road, and the fuel day is really slower', () => {
+  const run = (id) => {
+    const g = newGame(1, EVENTS.find((e) => e.id === id));
+    g.started = true;
+    let top = 0;
+    while (g.kombi.x < 600) {
+      step(g, { right: true }, 1 / 30);
+      top = Math.max(top, g.kombi.vx);
+    }
+    const from = g.kombi.x;
+    for (let i = 0; i < 60; i++) step(g, {}, 1 / 30);
+    return { top, slide: g.kombi.x - from };
+  };
+  const dry = run('clear');
+  const rain = run('rain');
+  assert.ok(rain.top <= dry.top, `rain ${rain.top} dry ${dry.top}`);
+  assert.ok(rain.slide > dry.slide * 1.5, `rain slides ${rain.slide}, dry ${dry.slide}`);
+  assert.ok(run('fuel').top < dry.top * 0.8);
 });
