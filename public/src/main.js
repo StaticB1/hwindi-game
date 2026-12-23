@@ -1,5 +1,5 @@
 import { W, H, ROAD, ROADS_X, ROADS_Y, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating, endHaggle } from './game.js';
-import { persona, money, parseOffer, localReply, applyReply } from './haggle.js';
+import { persona, money, parseOffer, localReply, applyReply, VOICES } from './haggle.js';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -23,6 +23,46 @@ function say(text) {
 // money rules); if it cannot be reached, the same rules reply on their own with set lines.
 let hagOpen = null;
 let busy = false;
+
+// Voices: the greeting is a file made once (public/voice/), replies are spoken by the Worker
+// (Workers AI text-to-speech, daily cap). Mute with the button or M; the words always show.
+let muted = localStorage.getItem('hwindi-muted') === '1';
+let playing = null;
+function showMute() {
+  $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+  $('mute').setAttribute('aria-pressed', String(muted));
+}
+function toggleMute() {
+  muted = !muted;
+  localStorage.setItem('hwindi-muted', muted ? '1' : '0');
+  if (muted && playing) playing.pause();
+  showMute();
+}
+$('mute').addEventListener('click', toggleMute);
+showMute();
+
+function play(src) {
+  if (muted) return;
+  if (playing) playing.pause();
+  playing = new Audio(src);
+  playing.play().catch(() => {});
+}
+
+async function speak(id, text) {
+  if (muted) return;
+  try {
+    const r = await fetch('api/voice', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ persona: id, text }),
+    });
+    if (r.status !== 200) return; // capped or failed: words only
+    const url = URL.createObjectURL(await r.blob());
+    if (g.haggle && g.haggle.persona === id) play(url);
+  } catch {
+    /* offline: words only */
+  }
+}
 
 function hline(cls, text) {
   const d = document.createElement('div');
@@ -56,7 +96,9 @@ function openHaggle() {
   const p = persona(h.persona);
   $('hwho').textContent = `${p.name}, going to ${stopName[h.to]}`;
   $('hlog').replaceChildren();
-  hline('them', `${money(h.fare)} to ${stopName[h.to]}? No, no. I have ${money(h.last)}.`);
+  const v = VOICES[h.persona];
+  hline('them', `${v.greet} ${money(h.fare)} to ${stopName[h.to]}? I have ${money(h.last)}.`);
+  play(`voice/${h.persona}.mp3`);
   $('haggle').classList.add('on');
   quick();
   $('hsay').value = '';
@@ -87,6 +129,7 @@ async function talk(said) {
     }
   }
   hline('them', reply.line);
+  speak(h.persona, reply.line);
   const state = applyReply(h, said, reply);
   busy = false;
   if (state === 'open') return quick();
@@ -130,6 +173,7 @@ function action() {
 
 addEventListener('keydown', (e) => {
   if (g.haggle) return; // typing into the haggle box
+  if (e.code === 'KeyM') return toggleMute();
   keys[e.code] = true;
   if (e.code === 'Space') {
     e.preventDefault();

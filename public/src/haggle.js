@@ -12,6 +12,17 @@ export const PERSONAS = [
   { id: 'nurse', name: 'Sister Chipo', who: 'a nurse coming off a night shift', style: 'tired, dry humour, reminds the driver nurses keep the city alive' },
 ];
 
+// One Workers AI voice (Deepgram Aura-2) per passenger, and a fixed greeting spoken as they argue.
+// The greetings are made once into public/voice/<id>.mp3 (scripts/voices.mjs), so opening a haggle costs nothing.
+export const VOICES = {
+  gogo: { speaker: 'hera', greet: 'Hayi, my grandson! That is too much for an old woman.' },
+  student: { speaker: 'arcas', greet: 'Mukoma, come on, I am a student! I will pay double next week.' },
+  vendor: { speaker: 'andromeda', greet: 'Aiwa! My bags take one seat only. Why that price?' },
+  clerk: { speaker: 'orion', greet: 'My friend, I am late, but I am not paying that.' },
+  preacher: { speaker: 'zeus', greet: 'Bless you, my son. But surely there is a church discount?' },
+  nurse: { speaker: 'athena', greet: 'I just did twelve hours keeping this city alive. Be kind.' },
+};
+
 const r05 = (x) => Math.round(x * 20) / 20; // to 5 cents
 
 // A boarding passenger who wants to argue. fare: what the kombi asks (USD).

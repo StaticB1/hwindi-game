@@ -143,3 +143,18 @@ test('the Worker reads only sane haggles and loose model JSON', () => {
   assert.equal(m[0].role, 'system');
   assert.match(m.at(-1).content, /price asked: \$5\.00/);
 });
+
+test('every passenger has a voice and a greeting file; the voice route takes only known passengers and short lines', async () => {
+  const { existsSync } = await import('node:fs');
+  const { PERSONAS, VOICES } = await import('../public/src/haggle.js');
+  const { readVoice } = await import('../src/worker.js');
+  for (const p of PERSONAS) {
+    assert.ok(VOICES[p.id] && VOICES[p.id].speaker && VOICES[p.id].greet, p.id);
+    assert.ok(existsSync(new URL(`../public/voice/${p.id}.mp3`, import.meta.url)), `${p.id}.mp3`);
+  }
+  assert.deepEqual(readVoice({ persona: 'gogo', text: '  Fine,  70c. ' }), { speaker: 'hera', text: 'Fine, 70c.' });
+  for (const bad of [null, {}, { persona: 'nobody', text: 'hi' }, { persona: '__proto__', text: 'hi' }, { persona: 'constructor', text: 'hi' },
+    { persona: 'gogo', text: '' }, { persona: 'gogo', text: 'x'.repeat(221) }, { persona: ['gogo'], text: 'hi' }]) {
+    assert.equal(readVoice(bad), null, JSON.stringify(bad));
+  }
+});

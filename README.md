@@ -29,6 +29,11 @@ model can voice and judge the argument but never pay more than the stretch, go b
 into anything by text that tries to give it orders. A daily cap on model calls (a KV counter, 400 a day) bounds the
 cost; past it, or offline, the same rules answer with set lines. The clock stops while you argue.
 
+Each passenger has a voice. Their greeting is an mp3 made once (`public/voice/`, by `scripts/voices.mjs`), so opening
+an argument costs nothing; each reply is spoken through `POST /api/voice` on the Worker (Workers AI text-to-speech,
+Deepgram Aura-2, a different speaker per passenger, 600 a day). Past the cap or offline the words show without sound.
+The Sound button or M turns the voices off, and the choice is remembered.
+
 ## Status
 
 - Day 1 (22 Dec 2026): city grid, 8 stops, kombi driving on the roads, passengers with destinations and patience,
@@ -37,7 +42,11 @@ cost; past it, or offline, the same rules answer with set lines. The clock stops
   checked live in headless Chromium, no console errors.
 - Day 3 (22 Dec 2026): the fare haggle, text first: characters with hidden budgets, a language model behind the
   game's money rules, daily cap, offline fallback; 10 tests; checked in headless Chromium against the live model.
-- Next: voiced passengers (ElevenLabs), change in ZiG, rival kombis,
+- Day 4 (23 Dec 2026): voiced passengers: a greeting file per character and live spoken replies, daily cap,
+  mute button (M); 11 tests; checked in headless Chromium against the live Worker (greeting and reply audio 200,
+  no console errors).
+- Next: move the voices to ElevenLabs once the hackathon's Creator code arrives (its side prize is for ElevenLabs
+  builds), change in ZiG, rival kombis,
   daily route events, art and sound pass.
 
 ## Tools and models used, and what each did
@@ -49,6 +58,7 @@ cost; past it, or offline, the same rules answer with set lines. The clock stops
 | Node.js test runner | Runs the scripted-bot rules tests |
 | Cloudflare Workers (static assets) | Hosts the playable judge link |
 | Cloudflare Workers AI, Llama 3.3 70B Instruct (fp8 fast) | Plays the passengers in the fare haggle, live in the game |
-| Cloudflare Workers KV | Counts model calls a day, for the cost cap |
+| Cloudflare Workers AI, Deepgram Aura-2 (English) | Speaks the passengers' greetings and replies |
+| Cloudflare Workers KV | Counts model and voice calls a day, for the cost caps |
 
 This table grows with the game; every tool and model used is listed here.

@@ -2,10 +2,12 @@
 // where a passenger's reply comes from a language model on Workers AI. The game's money rules
 // (haggle.js clampReply) are applied to every reply, so the model can never break them.
 // A daily cap on model calls (KV counter) keeps spending bounded; past it the game's own rules reply.
-import { clampReply, lineFor, localReply, modelMessages, money, parseOffer } from '../public/src/haggle.js';
+import { clampReply, lineFor, localReply, modelMessages, money, parseOffer, VOICES } from '../public/src/haggle.js';
 
 export const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const DAILY_CAP = 400;
+export const VOICE_MODEL = '@cf/deepgram/aura-2-en';
+const VOICE_CAP = 600; // spoken replies per UTC day (the Cache API stores repeats only on a custom domain, not on workers.dev)
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -38,11 +40,11 @@ export function parseModel(text) {
   }
 }
 
-async function underCap(env) {
+async function underCap(env, kind = 'calls', cap = DAILY_CAP) {
   if (!env.CAP) return false;
-  const key = `calls:${new Date().toISOString().slice(0, 10)}`;
+  const key = `${kind}:${new Date().toISOString().slice(0, 10)}`;
   const n = Number((await env.CAP.get(key)) || 0);
-  if (n >= DAILY_CAP) return false;
+  if (n >= cap) return false;
   await env.CAP.put(key, String(n + 1), { expirationTtl: 3 * 86400 });
   return true;
 }
@@ -77,9 +79,58 @@ async function haggle(request, env) {
   }
 }
 
+// A spoken line: { persona, text }. Only a known passenger and a short line; anything else is a 400.
+export function readVoice(b) {
+  const v = b && typeof b.persona === 'string' && Object.hasOwn(VOICES, b.persona) ? VOICES[b.persona] : null;
+  const text = String((b && b.text) || '').replace(/\s+/g, ' ').trim();
+  if (!v || !text || text.length > 220) return null;
+  return { speaker: v.speaker, text };
+}
+
+async function audioBytes(out) {
+  if (out instanceof ReadableStream) return new Response(out).arrayBuffer();
+  if (out instanceof ArrayBuffer || ArrayBuffer.isView(out)) return out;
+  if (out && typeof out.audio === 'string') return Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0));
+  throw new Error('no audio');
+}
+
+async function voice(request, env, ctx) {
+  let b;
+  try {
+    b = await request.json();
+  } catch {
+    return json({ error: 'bad json' }, 400);
+  }
+  const v = readVoice(b);
+  if (!v) return json({ error: 'bad voice' }, 400);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${v.speaker}|${v.text}`));
+  const id = [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  const key = new Request(`https://hwindi-voice.cache/${id}.mp3`);
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const hit = cache && (await cache.match(key));
+  if (hit) return hit;
+  // No audio past the cap or when the model fails: the game shows the words and stays quiet.
+  if (!env.AI || !(await underCap(env, 'voice', VOICE_CAP))) return new Response(null, { status: 204 });
+  try {
+    const out = await env.AI.run(VOICE_MODEL, { text: v.text, speaker: v.speaker, encoding: 'mp3' });
+    const res = new Response(await audioBytes(out), {
+      headers: { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=604800', 'x-robots-tag': 'noindex, nofollow' },
+    });
+    if (cache) ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    console.log('voice failed:', String(e && e.message || e).slice(0, 300));
+    return new Response(null, { status: 204 });
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/voice') {
+      if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+      return voice(request, env, ctx);
+    }
     if (url.pathname === '/api/haggle') {
       if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
       return haggle(request, env);
