@@ -44,6 +44,12 @@ The Sound button or M turns the voices off, and the choice is remembered.
 - **Daily event** (`public/src/events.js`): one a day, the same for everyone (UTC). `?event=rain`, `market`,
   `checkpoint`, `fuel`, `exams` or `clear` picks one.
 
+## Art and sound
+
+Every picture is drawn by code on the canvas (`public/src/art.js`) and every effect, the engine and the music are made by
+the browser as you play (`public/src/sound.js`). There are no image files, samples or recordings apart from the
+passengers' greetings in `public/voice/`. The sound button or M turns everything off.
+
 ## Status
 
 - Day 1 (22 Dec 2026): city grid, 8 stops, kombi driving on the roads, passengers with destinations and patience,
@@ -57,14 +63,17 @@ The Sound button or M turns the voices off, and the choice is remembered.
   no console errors).
 - Day 5 (23 Dec 2026): change in ZiG, two rival kombis, a route event a day, a score, hold-to-steer on phones;
   16 tests; `scripts/check-browser.mjs` plays it at laptop and phone size.
-- Next: move the voices to ElevenLabs once the hackathon's Creator code arrives (its side prize is for ElevenLabs
-  builds), art and sound pass.
+- Day 6 (23 Dec 2026): the city drawn in full (`public/src/art.js`), sound and a short thumb-piano loop made in the
+  browser (`public/src/sound.js`), a start card that teaches the game, an end card, a closer view that follows the kombi
+  on phones with signs pointing to stops off the screen, rain and evening light; 16 tests; checked at laptop and phone size.
+- Next: 1,000 seeded bot rounds for balance (day 8 of the plan), then the blind judge. Move the voices to ElevenLabs once
+  the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 
 ## Tools and models used, and what each did
 
 | Tool | What it did |
 | --- | --- |
-| Claude Code (Claude Opus 5.5, then Opus 5.6 from day 5) | Wrote the game code, tests and this README |
+| Claude Code (Claude Opus 5.5, then Opus 5.6 from day 5) | Wrote the game code, tests and this README, including the code that draws the city and makes the sound and music |
 | Playwright (headless Chromium) | Played the game in a real browser to check it runs without errors |
 | ZimRate (our own site, built before the hackathon) | Source of the dated USD to ZiG rate used for change |
 | Node.js test runner | Runs the scripted-bot rules tests |

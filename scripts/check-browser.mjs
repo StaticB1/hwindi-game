@@ -16,7 +16,10 @@ await Promise.all([[1366, 900], [390, 844]].map(async ([width, height]) => {
   await p.goto(`${url}?event=checkpoint`);
   assert.match(await p.textContent('#today'), /Checkpoint/);
   assert.match(await p.textContent('#rate'), /ZiG 26\.3479/);
-  await p.keyboard.press('Space');
+  await p.waitForSelector('#card.on');
+  await shot('start');
+  await p.click('#go');
+  await p.waitForSelector('#card', { state: 'hidden' });
   const x0 = await p.evaluate(() => window.__hwindi().kombi.x);
   await p.keyboard.down('ArrowRight');
   await p.waitForFunction((x) => window.__hwindi().kombi.x > x + 60, x0);
@@ -26,7 +29,9 @@ await Promise.all([[1366, 900], [390, 844]].map(async ([width, height]) => {
   // hold to steer: down the first road, back to the left
   const box = await p.locator('#game').boundingBox();
   await p.evaluate(() => Object.assign(window.__hwindi().kombi, { x: 120, y: 100, vx: 0, vy: 0 }));
-  await p.mouse.move(box.x + (120 * box.width) / 960, box.y + (260 * box.height) / 600);
+  await p.waitForTimeout(100); // the phone's view follows the kombi
+  const v = await p.evaluate(() => ({ ...window.__view() }));
+  await p.mouse.move(box.x + ((120 - v.x) * box.width) / v.w, box.y + ((260 - v.y) * box.height) / v.h);
   await p.mouse.down();
   await p.waitForFunction(() => window.__hwindi().kombi.y > 160);
   await p.mouse.up();
@@ -53,6 +58,10 @@ await Promise.all([[1366, 900], [390, 844]].map(async ([width, height]) => {
   await p.waitForFunction(() => window.__hwindi().over);
   await p.waitForTimeout(200);
   await shot('end');
+  await p.waitForSelector('#card.on');
+  assert.match(await p.textContent('#ctitle'), /points/);
+  await p.keyboard.press('Space');
+  await p.waitForSelector('#card', { state: 'hidden' });
   assert.deepEqual(errors, []);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sideways scroll');
   console.log(width, 'ok');

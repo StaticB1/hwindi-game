@@ -1,7 +1,9 @@
-import { W, H, ROAD, ROADS_X, ROADS_Y, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating, score, endHaggle, endChange } from './game.js';
+import { W, H, ROAD, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating, score, endHaggle, endChange } from './game.js';
 import { RATE, CHANGE_SECONDS } from './change.js';
 import { EVENTS, eventFor } from './events.js';
 import { persona, money, parseOffer, localReply, applyReply, VOICES } from './haggle.js';
+import { paintCity, van, person, sign, rain, SIGN } from './art.js';
+import { wake, hush, fx, drive } from './sound.js';
 
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
@@ -41,10 +43,13 @@ function toggleMute() {
   muted = !muted;
   localStorage.setItem('hwindi-muted', muted ? '1' : '0');
   if (muted && playing) playing.pause();
+  hush(muted);
+  $('mute').blur(); // so Space goes back to the kombi
   showMute();
 }
 $('mute').addEventListener('click', toggleMute);
 showMute();
+hush(muted);
 
 function play(src) {
   if (muted) return;
@@ -181,7 +186,9 @@ const CHANGE_SAY = {
 };
 function giveChange(i) {
   if (!g.change || !(i in g.change.options)) return;
-  say(CHANGE_SAY[endChange(g, g.change.options[i]).kind]);
+  const { kind } = endChange(g, g.change.options[i]);
+  fx(kind === 'right' ? 'coins' : 'wrong');
+  say(CHANGE_SAY[kind]);
 }
 
 // Things that happen while you drive: say them once.
@@ -191,26 +198,31 @@ function news() {
   for (; seen < g.events.length; seen++) {
     const e = g.events[seen];
     if (e.kind === 'rival') say(`${e.name} took ${e.n} of your passengers at ${stopName[e.stop]}.`);
-    if (e.kind === 'fine') say('Too fast through the check: $1 fine.');
-    if (e.kind === 'change' && e.how === 'slow') say(CHANGE_SAY.slow);
+    if (e.kind === 'fine') (fx('wrong'), say('Too fast through the check: $1 fine.'));
+    if (e.kind === 'change' && e.how === 'slow') (fx('wrong'), say(CHANGE_SAY.slow));
   }
 }
 
 function action() {
   if (g.haggle || g.change) return;
+  wake();
   if (!g.started) {
     g.started = true;
+    fx('hoot');
     say('Town! Town! One dollar! Pick up at the stops.');
     return;
   }
   if (g.over) {
     g = newGame(Date.now() % 100000, today);
     g.started = true;
+    fx('hoot');
     say('New round. Town! Town!');
     return;
   }
   const r = serveStop(g);
   if (!r) return say('Slow down at a stop to load.');
+  if (r.on.length || r.off.length) fx('door');
+  if (r.off.length) fx('coins');
   const parts = [];
   if (r.off.length) parts.push(`${r.off.length} off, $${r.off.reduce((a, p) => a + p.fare, 0).toFixed(2)}`);
   if (r.on.length) parts.push(`${r.on.length} on`);
@@ -219,6 +231,7 @@ function action() {
 
 addEventListener('keydown', (e) => {
   if (g.haggle) return; // typing into the haggle box
+  if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; // the button's own click
   if (e.code === 'KeyM') return toggleMute();
   const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
   if (n) return giveChange(Number(n[1]) - 1);
@@ -233,9 +246,10 @@ addEventListener('keyup', (e) => (keys[e.code] = false));
 // Touch or mouse: a quick tap is Space; hold and the kombi drives towards your finger.
 const TAP_MS = 200;
 let finger = null;
+// Where on the canvas (0 to 1 each way): the view moves under a still finger, so the place is worked out each frame.
 function point(e) {
   const b = cv.getBoundingClientRect();
-  return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height };
+  return { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height };
 }
 cv.addEventListener('pointerdown', (e) => {
   finger = { ...point(e), at: performance.now() };
@@ -249,96 +263,133 @@ cv.addEventListener('pointerup', () => {
 cv.addEventListener('pointercancel', () => (finger = null));
 function steer() {
   const held = finger && performance.now() - finger.at >= TAP_MS;
-  const dx = held ? finger.x - g.kombi.x : 0;
-  const dy = held ? finger.y - g.kombi.y : 0;
+  const dx = held ? view.x + finger.fx * view.w - g.kombi.x : 0;
+  const dy = held ? view.y + finger.fy * view.h - g.kombi.y : 0;
   const i = input();
   return { up: i.up || dy < -14, down: i.down || dy > 14, left: i.left || dx < -14, right: i.right || dx > 14 };
 }
 
-function kombi(k, stripe) {
+// What part of the city is on screen. A wide screen shows all of it; a phone follows the kombi closer up.
+const view = { x: 0, y: 0, w: W, h: H, scale: 1 };
+const city = document.createElement('canvas');
+function fit() {
+  const phone = innerWidth < 700;
+  view.w = phone ? 420 : W;
+  view.h = phone ? 540 : H;
+  view.scale = Math.min(2, Math.max(1, devicePixelRatio || 1));
+  cv.width = view.w * view.scale;
+  cv.height = view.h * view.scale;
+  city.width = W * view.scale;
+  city.height = H * view.scale;
+  const c = city.getContext('2d');
+  c.scale(view.scale, view.scale);
+  paintCity(c);
+}
+addEventListener('resize', fit);
+fit();
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const inView = (p) => p.x > view.x + 10 && p.x < view.x + view.w - 10 && p.y > view.y + 10 && p.y < view.y + view.h - 10;
+
+// On a phone: a sign at the edge of the screen for each place your passengers are going.
+function pointer(s, text) {
+  const x = clamp(s.x - view.x, 74, view.w - 74);
+  const y = clamp(s.y - view.y, 26, view.h - 40);
+  sign(ctx, x, y, text, SIGN[s.id], 13);
+  const a = Math.atan2(s.y - view.y - y, s.x - view.x - x);
   ctx.save();
-  ctx.translate(k.x, k.y);
-  ctx.rotate(k.dir);
-  ctx.fillStyle = '#f1f1ec';
-  ctx.fillRect(-18, -10, 36, 20);
-  ctx.fillStyle = stripe;
-  ctx.fillRect(-18, -2, 36, 4);
-  ctx.fillStyle = '#9ad1f0';
-  ctx.fillRect(10, -8, 7, 16);
+  ctx.translate(x + Math.cos(a) * 66, y - 3 + Math.sin(a) * 20);
+  ctx.rotate(a);
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(-3, -6);
+  ctx.lineTo(-3, 6);
+  ctx.fill();
   ctx.restore();
 }
 
 function draw() {
-  ctx.fillStyle = '#3c5a2e';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#4a4540';
-  for (const x of ROADS_X) ctx.fillRect(x - ROAD / 2, 0, ROAD, H);
-  for (const y of ROADS_Y) ctx.fillRect(0, y - ROAD / 2, W, ROAD);
-  ctx.strokeStyle = '#d9cfa8';
-  ctx.setLineDash([10, 12]);
+  const k = g.kombi;
+  view.x = clamp(k.x - view.w / 2, 0, W - view.w);
+  view.y = clamp(k.y - view.h / 2, 0, H - view.h);
+  const z = view.scale;
+  const now = performance.now() / 1000;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(city, view.x * z, view.y * z, view.w * z, view.h * z, 0, 0, view.w * z, view.h * z);
+  ctx.setTransform(z, 0, 0, z, -view.x * z, -view.y * z);
+
+  const going = {};
+  for (const p of g.aboard) going[p.to] = (going[p.to] || 0) + 1;
+  for (const s of STOPS) {
+    ctx.strokeStyle = SIGN[s.id];
+    ctx.lineWidth = going[s.id] ? 4 : 2.5;
+    ctx.globalAlpha = going[s.id] ? 0.65 + 0.35 * Math.sin(now * 5) : 0.8;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 27, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    g.waiting[s.id].slice(0, 16).forEach((p, i) => person(ctx, s.x + 29 + (i % 8) * 10, s.y + 30 + Math.floor(i / 8) * 13, p.id, p.patience < 8, now));
+  }
+  const zone = g.event.zone;
+  if (zone) {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#f6f4ec' : '#d3261b';
+      ctx.fillRect(zone.x - zone.r + (i * zone.r) / 4, zone.y - ROAD / 2, zone.r / 4, 4);
+      ctx.fillRect(zone.x - zone.r + (i * zone.r) / 4, zone.y + ROAD / 2 - 4, zone.r / 4, 4);
+    }
+    sign(ctx, zone.x, zone.y - ROAD / 2 - 8, 'CHECK: go slow', '#a8201a', 12);
+  }
+  const late = g.t / ROUND_SECONDS; // the shift runs into the evening
+  for (const r of g.rivals) van(ctx, r.x, r.y, r.dir, r.colour, late > 0.6);
+  van(ctx, k.x, k.y, k.dir, '#2f7dc0', late > 0.6);
+  ctx.strokeStyle = '#ffd36b'; // which one is you
   ctx.lineWidth = 2;
   ctx.beginPath();
-  for (const x of ROADS_X) (ctx.moveTo(x, 0), ctx.lineTo(x, H));
-  for (const y of ROADS_Y) (ctx.moveTo(0, y), ctx.lineTo(W, y));
+  ctx.arc(k.x, k.y, 25, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.setLineDash([]);
+  for (const s of STOPS) sign(ctx, clamp(s.x, 36, W - 36), s.y - 34, going[s.id] ? `${s.name} · ${going[s.id]}` : s.name, SIGN[s.id]);
 
-  ctx.font = '13px system-ui';
-  ctx.textAlign = 'center';
-  for (const s of STOPS) {
-    ctx.fillStyle = '#e8a33d';
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, 26, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.35;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff6e0';
-    ctx.fillText(s.name, s.x, s.y - 30);
-    const q = g.waiting[s.id];
-    q.forEach((p, i) => {
-      ctx.fillStyle = p.patience < 8 ? '#e5533d' : '#f4ead8';
-      ctx.beginPath();
-      ctx.arc(s.x - 22 + (i % 8) * 6, s.y + 34 + Math.floor(i / 8) * 7, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-    });
+  ctx.setTransform(z, 0, 0, z, 0, 0);
+  ctx.fillStyle = `rgba(214, 92, 30, ${0.2 * late * late})`;
+  ctx.fillRect(0, 0, view.w, view.h);
+  if (g.event.id === 'rain') rain(ctx, view.w, view.h, now);
+  for (const s of STOPS) if (going[s.id] && !inView(s)) pointer(s, `${s.name} · ${going[s.id]}`);
+  if (g.started && !g.over && g.aboard.length < SEATS / 2) {
+    // an empty kombi: show where the longest queue off the screen is
+    const q = STOPS.filter((s) => !going[s.id] && !inView(s)).sort((a, b) => g.waiting[b.id].length - g.waiting[a.id].length)[0];
+    if (q && g.waiting[q.id].length) pointer(q, `${q.name}: ${g.waiting[q.id].length} waiting`);
   }
-
-  const z = g.event.zone;
-  if (z) {
-    ctx.fillStyle = 'rgba(229, 83, 61, .35)';
-    ctx.fillRect(z.x - z.r, z.y - ROAD / 2, z.r * 2, ROAD);
-    ctx.fillStyle = '#fff6e0';
-    ctx.fillText('CHECK: slow', z.x, z.y - ROAD / 2 - 6);
-  }
-  for (const r of g.rivals) kombi(r, r.colour);
-  kombi(g.kombi, '#2f7dc0');
 
   const left = Math.max(0, ROUND_SECONDS - g.t);
   $('time').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   $('cash').textContent = `$${g.cash.toFixed(2)}`;
   $('seats').textContent = `${g.aboard.length}/${SEATS} seats`;
   $('mood').textContent = `Rating ${rating(g).toFixed(1)}`;
+}
 
-  if (g.aboard.length) {
-    const dests = {};
-    for (const p of g.aboard) dests[p.to] = (dests[p.to] || 0) + 1;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff6e0';
-    ctx.fillText('Aboard: ' + Object.entries(dests).map(([d, n]) => `${stopName[d]} ${n}`).join(' · '), 12, H - 10);
+// The card over the city: how to play before a shift, the takings after it.
+let card = '';
+function showCard() {
+  const want = !g.started ? 'start' : g.over ? 'end' : '';
+  if (want === card) return;
+  card = want;
+  $('card').classList.toggle('on', Boolean(want));
+  $('howto').hidden = want !== 'start';
+  if (want === 'start') {
+    $('ctitle').textContent = 'Hwindi';
+    $('ctext').textContent = 'You drive the kombi and you collect the fares. Three minutes of rush hour. Go.';
+    $('go').textContent = 'Start the shift';
   }
-  if (g.over) {
-    ctx.fillStyle = 'rgba(0,0,0,.6)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffd36b';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 34px system-ui';
-    ctx.fillText(`End of the shift: ${score(g)} points`, W / 2, H / 2 - 30);
-    ctx.font = '18px system-ui';
-    ctx.fillText(`$${g.cash.toFixed(2)} from ${g.delivered} passengers · rating ${rating(g).toFixed(1)}`, W / 2, H / 2 + 8);
-    ctx.fillText(`Rivals took ${g.rivals.reduce((a, r) => a + r.took, 0)} passengers`, W / 2, H / 2 + 36);
-    ctx.fillText('Space or tap for another round', W / 2, H / 2 + 68);
+  if (want === 'end') {
+    fx('end');
+    $('ctitle').textContent = `${score(g)} points`;
+    $('ctext').textContent = `End of the shift: $${g.cash.toFixed(2)} from ${g.delivered} passengers, rating ${rating(g).toFixed(1)}. Rivals took ${g.rivals.reduce((a, r) => a + r.took, 0)} of your passengers.`;
+    $('go').textContent = 'Drive another shift';
   }
 }
+$('go').addEventListener('click', () => {
+  $('go').blur();
+  action();
+});
 
 let last = performance.now();
 function frame(now) {
@@ -358,9 +409,12 @@ function frame(now) {
   if (g.change) $('chbar').style.width = `${(100 * g.change.left) / CHANGE_SECONDS}%`;
   news();
   draw();
+  showCard();
+  drive(Math.hypot(g.kombi.vx, g.kombi.vy), g.started && !g.over && !g.haggle);
   requestAnimationFrame(frame);
 }
 $('today').textContent = `Today: ${today.name}. ${today.text}`;
 $('rate').textContent = `Change is counted at $1 = ZiG ${RATE.zigPerUsd} (${RATE.source}, ${RATE.date}).`;
 requestAnimationFrame(frame);
 window.__hwindi = () => g; // for tests and bots
+window.__view = () => view;
