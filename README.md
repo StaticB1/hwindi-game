@@ -91,7 +91,7 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
   faces follow what you say; an insult never earns a better offer; a passenger you charmed leaves happy; the view follows the kombi closer
   up on wide screens too; a bigger argument panel. The video went from 2:52 to 1:21. 26 tests, 1,008 bot rounds.
 - Day 11 (24 Dec 2026, night): other traffic on the roads, from the second test judge's remark that the driving was thin. 27 tests, 1,008 bot rounds
-  (a careful driver still comes first); the video filmed again.
+  (a careful driver still comes first); the video filmed again (1:22).
 - Next: move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 

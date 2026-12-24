@@ -2,7 +2,7 @@
 // The passengers' lines come from the live model, so every take differs. Look at each take before using it.
 // Usage: PLAYWRIGHT=<path> OUT=<folder> xvfb-run -a -s "-screen 0 1920x1300x24" node scripts/film/record.mjs [url]
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fonts } from './shared.mjs';
 import { poster } from './poster.mjs';
@@ -13,7 +13,9 @@ const Z = Number(process.env.ZOOM || 1.5); // 1.5 = 1920 x 1080
 const SEEDS = [87, 296]; // both shifts open with Gogo Ndlovu at the Rank
 mkdirSync(out, { recursive: true });
 
-const ctx = await chromium.launchPersistentContext(mkdtempSync(`${tmpdir()}/hwindi-`), {
+const profile = mkdtempSync(`${tmpdir()}/hwindi-`);
+process.on('exit', () => rmSync(profile, { recursive: true, force: true }));
+const ctx = await chromium.launchPersistentContext(profile, {
   headless: false,
   viewport: null,
   ignoreDefaultArgs: ['--enable-automation'],
@@ -55,6 +57,7 @@ async function take(name, open, play) {
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'x11grab', '-framerate', '30', '-video_size', `${1280 * Z}x${720 * Z}`, '-draw_mouse', '0', '-i', `${process.env.DISPLAY}+0,${Math.round(bar * Z)}`,
     '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', '-pix_fmt', 'yuv420p', `${out}/${name}.mkv`], { stdio: ['pipe', 'inherit', 'inherit'] });
   const ended = new Promise((r) => ff.on('exit', r));
+  process.on('exit', () => ff.kill()); // a take that fails must not leave its recorder writing into the next one
   await wait(1500); // the sync card is on: the film starts at the first frame without it
   await F(() => ((window.__film.band = true), window.__film.start()));
   await play();

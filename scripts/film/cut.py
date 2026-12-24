@@ -56,6 +56,9 @@ cuts = [
 ]
 print('length', round(sum(b - a for _, a, b in cuts), 1))
 offset = {n: zero(n) for n in ('shift', 'phones')}
+# the browser's sound file has no index, so seeking in it can land anywhere: cut from a plain wav instead
+for n in offset:
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(out / f'{n}.webm'), '-ar', '48000', '-ac', '2', str(out / f'{n}.wav')], check=True)
 print('sync', offset)
 
 
@@ -64,7 +67,7 @@ def piece(job):
     long = b - a
     fade = f'afade=t=in:d=0.12,afade=t=out:st={long - 0.25:.3f}:d=0.25'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{a + offset[name]:.3f}', '-t', f'{long:.3f}', '-i', str(out / f'{name}.mkv'),
-                    '-ss', f'{a:.3f}', '-t', f'{long:.3f}', '-i', str(out / f'{name}.webm'), '-filter_complex',
+                    '-ss', f'{a:.3f}', '-t', f'{long:.3f}', '-i', str(out / f'{name}.wav'), '-filter_complex',
                     f'[0:v]fps=30,format=yuv420p[v];[1:a]aresample=48000,apad=whole_dur={long:.3f},{fade}[a]', '-map', '[v]', '-map', '[a]',
                     '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-threads', '3', '-c:a', 'pcm_s16le', '-ac', '2', str(out / f'cut{i:02d}.mkv')], check=True)
     return f'{i}: {name} {a:.1f}-{b:.1f}'
@@ -75,3 +78,6 @@ with ThreadPoolExecutor(2) as pool:
 (out / 'cuts.txt').write_text(''.join(f"file 'cut{i:02d}.mkv'\n" for i in range(len(cuts))))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(out / 'cuts.txt'), '-c:v', 'copy',
                 '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(media / 'hwindi-demo.mp4')], check=True)
+made = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(media / 'hwindi-demo.mp4')], capture_output=True, text=True, check=True).stdout)
+want = sum(b - a for _, a, b in cuts)
+assert abs(made - want) < 2, f'the film is {made:.1f} s long, not {want:.1f}'
