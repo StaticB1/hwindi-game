@@ -233,6 +233,27 @@ export function van(c, x, y, dir, stripe, lights = false) {
   c.restore();
 }
 
+// Other traffic: a small car, or a pickup with an open back.
+export function car(c, x, y, dir, colour, truck, lights) {
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = 'rgba(20, 12, 6, .32)';
+  c.beginPath();
+  c.ellipse(2, 4, 14, 8, dir, 0, 7);
+  c.fill();
+  c.rotate(dir);
+  if (lights) box(c, 13, -6, 22, 12, 6, 'rgba(255, 236, 170, .22)');
+  c.fillStyle = '#1d1a18'; // wheels
+  for (const wx of [-10, 5]) (c.fillRect(wx, -8, 5, 2), c.fillRect(wx, 6, 5, 2));
+  box(c, -14, -7, 28, 14, 4, colour);
+  if (truck) (box(c, -12.5, -5, 11, 10, 1, '#3b3430'), box(c, 0, -5.5, 4, 11, 1, '#27455a'));
+  else (box(c, -8, -5.5, 14, 11, 2, '#27455a'), box(c, -5, -5.5, 7, 11, 1, colour));
+  c.fillStyle = '#ffe9a3';
+  c.fillRect(12.5, -6, 1.5, 3);
+  c.fillRect(12.5, 3, 1.5, 3);
+  c.restore();
+}
+
 // A waiting passenger, always the same clothes for the same passenger. cross: about to give up.
 export function person(c, x, y, id, cross, t) {
   const up = cross ? Math.abs(Math.sin(t * 9 + id)) * 2.5 : Math.sin(t * 2 + id) * 0.6;

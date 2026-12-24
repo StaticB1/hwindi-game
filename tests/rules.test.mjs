@@ -377,3 +377,32 @@ test('made-up local sayings are caught; plain lines are not', () => {
   for (const l of ["Ndapota, I like that, 'kutamba neziso' - playing with the eyes - 55c", "Ah, 'Mwana waBaba', as we say, a child of God, 55c", "As we say, 'moto umodzi siwona', which means one head cannot see everything"]) assert.ok(madeUpWords(l), l);
   for (const l of ["Ngiyabonga, my grandson, I'll give you 55c", "My friend, a bird in the hand is worth two in the bush, I'll give you 55c", "Aiwa, that's too much, ndapota! 55c", "I'm late, don't you worry, I'll pay 'next week'", "Mukoma, I'll pay double 'next week', 45c"]) assert.ok(!madeUpWords(l), l);
 });
+
+test('traffic keeps left on the roads, waits behind a standing kombi, and hitting a car costs you', () => {
+  const g = newGame(3);
+  g.started = true;
+  const dt = 1 / 30;
+  for (let i = 0; i < 30 * 170; i++) {
+    g.haggle = g.change = null;
+    step(g, {}, dt);
+    for (const c of g.cars) assert.ok(onRoad(c.x, c.y), `car off the road at ${c.x}, ${c.y}`);
+  }
+  assert.equal(g.events.filter((e) => e.kind === 'bump').length, 0, 'a standing kombi is never hit');
+  assert.ok(g.cars.every((c) => c.ix >= 0), 'cars still moving');
+
+  // one car coming the other way along the top road, heading left, so it is on the lower side of the road
+  const meet = (y) => {
+    const m = newGame(3);
+    m.started = true;
+    m.rivals = [];
+    m.waiting = Object.fromEntries(STOPS.map((s) => [s.id, []]));
+    m.aboard = [{ id: 9001, to: 'mall', fare: 1, boardedAt: 0 }];
+    m.cars = [{ ix: 2, iy: 0, h: 2, gone: 0, speed: 70, held: 0, ox: 0, oy: 15, x: 600, y: 115, dir: Math.PI, colour: '#fff' }];
+    Object.assign(m.kombi, { x: 420, y });
+    for (let i = 0; i < 45; i++) step(m, { right: true }, dt);
+    return m.events.filter((e) => e.kind === 'bump').length;
+  };
+  assert.equal(meet(114), 1, 'on the wrong side of the road you hit it, once');
+  assert.equal(meet(100), 0, 'down the middle you squeeze past');
+  assert.equal(meet(88), 0, 'on the left there is plenty of room');
+});

@@ -3,7 +3,7 @@ import { RATE, CHANGE_SECONDS } from './change.js';
 import { EVENTS, eventFor } from './events.js';
 import { PERSONAS, MEMORY, persona, money, parseOffer, localReply, applyReply, moodAfter, greeting, greetingFile } from './haggle.js';
 import { face } from './faces.js';
-import { paintCity, van, person, sign, rain, SIGN } from './art.js';
+import { paintCity, van, car, person, sign, rain, SIGN } from './art.js';
 import { wake, hush, fx, drive } from './sound.js';
 
 const cv = document.getElementById('game');
@@ -223,7 +223,7 @@ function news() {
     const e = g.events[seen];
     if (e.kind === 'rival') say(`Rival ${e.name} picked up ${e.n} waiting at ${stopName[e.stop]}.`);
     if (e.kind === 'walked') say(`${e.n === 1 ? 'Someone' : `${e.n} people`} gave up waiting at ${stopName[e.stop]}. Your rating drops.`);
-    if (e.kind === 'bump') (fx('wrong'), say(`You hit ${e.name}! ${e.riders ? 'Your riders are not happy.' : 'He hoots at you.'}`));
+    if (e.kind === 'bump') (fx('wrong'), say(`You hit ${e.name}! ${e.riders ? 'Your riders are not happy.' : 'They hoot at you.'}`));
     if (e.kind === 'fine') (fx('wrong'), say('Too fast through the check: $1 fine.'));
     if (e.kind === 'change' && e.how === 'slow') (fx('wrong'), say(CHANGE_SAY.slow));
   }
@@ -366,6 +366,7 @@ function draw() {
     sign(ctx, zone.x, zone.y - ROAD / 2 - 8, 'CHECK: go slow', '#a8201a', 12);
   }
   const late = g.t / ROUND_SECONDS; // the shift runs into the evening
+  for (const c of g.cars) car(ctx, c.x, c.y, c.dir, c.colour, c.truck, late > 0.6);
   for (const r of g.rivals) van(ctx, r.x, r.y, r.dir, r.colour, late > 0.6);
   van(ctx, k.x, k.y, k.dir, '#2f7dc0', late > 0.6);
   ctx.strokeStyle = '#ffd36b'; // which one is you

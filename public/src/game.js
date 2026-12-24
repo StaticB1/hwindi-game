@@ -3,6 +3,7 @@
 import { makeHaggler, moodAfter } from './haggle.js';
 import { makeChange, settleChange, CHANGE_CHANCE, CHANGE_MAX } from './change.js';
 import { makeRivals, stepRivals } from './rivals.js';
+import { makeTraffic, stepTraffic, carHit } from './traffic.js';
 import { EVENTS, CHECK_SPEED, FINE } from './events.js';
 
 export const W = 960;
@@ -45,6 +46,7 @@ export function onRoad(x, y) {
 
 // memory: how each named passenger was treated on earlier shifts (haggle.js); this shift adds to it.
 export function newGame(seed = 1, event = EVENTS[0], memory = {}) {
+  const road = rng(seed + 7919); // the traffic's own luck
   const g = {
     seed,
     rand: rng(seed),
@@ -65,6 +67,8 @@ export function newGame(seed = 1, event = EVENTS[0], memory = {}) {
     change: null, // a passenger waiting for change; the clock keeps running, the kombi stands
     changes: 0,
     rivals: makeRivals(),
+    road,
+    cars: makeTraffic(road, ROADS_X, ROADS_Y),
     event, // today's route event
     fined: 0,
     bumped: 0, // no second bump before this time
@@ -208,6 +212,7 @@ export function step(g, input, dt) {
   const k = g.kombi;
   const here = stopAt(k.x, k.y);
   stepRivals(g, STOPS, here && here.id, dt);
+  stepTraffic(g.cars, k, g.road, ROADS_X, ROADS_Y, dt);
   if (g.change) {
     g.change.left -= dt;
     if (g.change.left <= 0) endChange(g, null);
@@ -237,17 +242,19 @@ export function step(g, input, dt) {
     k.vx = 0;
     k.vy = 0;
   }
-  // hitting a moving rival throws you back, holds them up, and your riders feel it; parked ones you can pass
+  // hitting a car or a moving rival throws you back, holds them up, and your riders feel it; parked rivals you can pass
   if (g.t > g.bumped && sp > 40) {
     const r = g.rivals.find((o) => o.wait <= 0 && o.to && Math.hypot(o.x - k.x, o.y - k.y) < 24);
-    if (r) {
-      const d = Math.hypot(k.x - r.x, k.y - r.y) || 1;
-      k.vx = ((k.x - r.x) / d) * 110;
-      k.vy = ((k.y - r.y) / d) * 110;
-      r.wait = 1.5;
+    const c = r ? null : carHit(g.cars, k);
+    const o = r || c;
+    if (o) {
+      const d = Math.hypot(k.x - o.x, k.y - o.y) || 1;
+      k.vx = ((k.x - o.x) / d) * 110;
+      k.vy = ((k.y - o.y) / d) * 110;
+      if (r) r.wait = 1.5;
       g.bumped = g.t + 2;
       if (g.aboard.length) g.ratings.push(3);
-      g.events.push({ t: g.t, kind: 'bump', name: r.name, riders: g.aboard.length });
+      g.events.push({ t: g.t, kind: 'bump', name: r ? r.name : 'a car', riders: g.aboard.length });
     }
   }
   if (sp > 5) k.dir = Math.atan2(k.vy, k.vx);

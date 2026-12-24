@@ -45,6 +45,8 @@ The Sound button or M turns the voices off, and the choice is remembered.
   score counts money only as far as your rating holds. The rate is a dated snapshot of the Reserve Bank of Zimbabwe's
   official rate, read from our own ZimRate site: 26.3479 on 21 December 2026.
 - **Rival kombis** (`public/src/rivals.js`): two scripted drivers go for the longest queue. They are plain rules, not AI. Hit a moving one and you are both thrown back; your riders mark you down.
+- **Other traffic** (`public/src/traffic.js`): five cars keep to the left and turn at the crossings, by plain rules. They wait behind you when you stand still.
+  Down the middle there is just room to pass; drift into their lane and you are thrown back and marked down.
 - **Daily event** (`public/src/events.js`): one a day, the same for everyone (UTC). `?event=rain`, `market`,
   `checkpoint`, `fuel`, `exams` or `clear` picks one.
 
@@ -88,6 +90,8 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
   list of words and a check in code drops anything else; hitting a moving rival throws both back and costs rating; a rating drop says why;
   faces follow what you say; an insult never earns a better offer; a passenger you charmed leaves happy; the view follows the kombi closer
   up on wide screens too; a bigger argument panel. The video went from 2:52 to 1:21. 26 tests, 1,008 bot rounds.
+- Day 11 (24 Dec 2026, night): other traffic on the roads, from the second test judge's remark that the driving was thin. 27 tests, 1,008 bot rounds
+  (a careful driver still comes first); the video filmed again.
 - Next: move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 

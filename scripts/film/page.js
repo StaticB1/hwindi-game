@@ -76,6 +76,7 @@
     key('keydown', 'Space');
     key('keyup', 'Space');
   };
+  const near = (roads, v) => roads.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
   F.driving = false;
   F.drive = async (load = true) => {
     const { STOPS, SEATS } = await import(new URL('src/game.js', location.href));
@@ -118,7 +119,11 @@
       const onH = [100, 300, 500].some((y) => Math.abs(k.y - y) < 14);
       const onV = [120, 360, 600, 840].some((x) => Math.abs(k.x - x) < 14);
       const along = Math.abs(dx) > 8 && (onH || Math.abs(dy) <= 8 || !onV);
-      hold([along ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp']);
+      const keys = [along ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp'];
+      // keep to the middle of the road, where there is room to pass the traffic
+      const off = along ? k.y - near([100, 300, 500], k.y) : k.x - near([120, 360, 600, 840], k.x);
+      if (Math.abs(off) > 3) keys.push(along ? (off > 0 ? 'ArrowUp' : 'ArrowDown') : off > 0 ? 'ArrowLeft' : 'ArrowRight');
+      hold(keys);
     };
     frame();
   };
