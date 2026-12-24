@@ -26,7 +26,7 @@ On the first loading of a shift, and about one in three after that, a passenger 
 with a hidden budget and a higher "stretch" price that kindness, humour or a real offer can unlock. What you type
 goes to `POST /api/haggle` on the game's Worker (`src/worker.js`), which asks a language model on Cloudflare Workers
 AI (Llama 3.3 70B) to answer in character. The game's money rules (`clampReply`) are applied to every reply, so the
-model can voice and judge the argument but never pay more than the stretch, go back on its own offer, or be talked
+model can voice and judge the argument but never pay more than the stretch, go back on its own offer, reward an insult, or be talked
 into anything by text that tries to give it orders. A daily cap on model calls (a KV counter, 400 a day) bounds the
 cost; past it, or offline, the same rules answer with set lines. The clock stops while you argue.
 
@@ -44,7 +44,7 @@ The Sound button or M turns the voices off, and the choice is remembered.
   pick the right change in ZiG while the clock runs. Short-change them and you keep the difference but lose rating; the
   score counts money only as far as your rating holds. The rate is a dated snapshot of the Reserve Bank of Zimbabwe's
   official rate, read from our own ZimRate site: 26.3479 on 21 December 2026.
-- **Rival kombis** (`public/src/rivals.js`): two scripted drivers go for the longest queue. They are plain rules, not AI.
+- **Rival kombis** (`public/src/rivals.js`): two scripted drivers go for the longest queue. They are plain rules, not AI. Hit a moving one and you are both thrown back; your riders mark you down.
 - **Daily event** (`public/src/events.js`): one a day, the same for everyone (UTC). `?event=rain`, `market`,
   `checkpoint`, `fuel`, `exams` or `clear` picks one.
 
@@ -83,6 +83,11 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
   faults, now fixed: a passenger could turn down a price they were happy to pay, one took "$20" for 20 cents, the engine drowned
   the music, spoken replies often came after the panel had closed (they now stream, and the panel waits for them), and the sound
   button was cut off on narrow phones. Kindness now moves a passenger's offer. 22 tests.
+- Day 10 (24 Dec 2026): a second test judge that could hold keys down played five entries without knowing whose was whose, and
+  another compared two videos. Fixed from what they found: the language model invented sayings in Shona and Ndebele, so it now has a short
+  list of words and a check in code drops anything else; hitting a moving rival throws both back and costs rating; a rating drop says why;
+  faces follow what you say; an insult never earns a better offer; a passenger you charmed leaves happy; the view follows the kombi closer
+  up on wide screens too; a bigger argument panel. The video went from 2:52 to 1:21. 26 tests, 1,008 bot rounds.
 - Next: move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 

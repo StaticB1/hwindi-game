@@ -138,7 +138,7 @@
     const deal = Boolean(h.result && h.result.deal);
     const at = deal ? h.result.price : h.last;
     const pc = (v) => (100 * v) / h.fare;
-    const html = `<b>Hidden from the player</b>
+    const html = `<b>Judge’s view: players never see this</b>
       <div class="bar"><i style="width:${pc(at)}%"></i><u style="left:${pc(h.budget)}%"></u><u class="max" style="left:${pc(h.stretch)}%"></u></div>
       <dl><dt>${deal ? 'Deal' : 'Offering now'}</dt><dd>${cents(at)}</dd><dt><s></s>Happy to pay</dt><dd>${cents(h.budget)}</dd>
       <dt><s class="max"></s>The most, if you charm them</dt><dd>${cents(h.stretch)}</dd><dt>You asked</dt><dd>${cents(h.fare)}</dd></dl>`;

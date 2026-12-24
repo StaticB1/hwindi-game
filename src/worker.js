@@ -2,7 +2,7 @@
 // where a passenger's reply comes from a language model on Workers AI. The game's money rules
 // (haggle.js clampReply) are applied to every reply, so the model can never break them.
 // A daily cap on model calls (KV counter) keeps spending bounded; past it the game's own rules reply.
-import { clampReply, lineFor, localReply, MEMORY, modelMessages, money, parseOffer, VOICES } from '../public/src/haggle.js';
+import { clampReply, lineFor, localReply, madeUpWords, MEMORY, modelMessages, money, parseOffer, VOICES } from '../public/src/haggle.js';
 
 export const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const DAILY_CAP = 400;
@@ -70,7 +70,7 @@ async function haggle(request, env) {
     if (!d || !d.line) throw new Error('no reply');
     const c = clampReply(h, offer, d);
     // If the rules had to change the model's deal, say the changed deal instead of the model's words.
-    const kept = c.decision === d.decision && Math.abs(c.price - Number(d.price)) < 0.01;
+    const kept = !madeUpWords(c.line) && c.decision === d.decision && Math.abs(c.price - Number(d.price)) < 0.01;
     let line = kept ? c.line : lineFor(c.decision, c.price);
     if (c.decision === 'counter' && !/\d/.test(line)) line = `${line} ${money(c.price)}.`; // a counter always names its price
     return json({ ...c, line, source: kept ? 'model' : 'model+rules' });

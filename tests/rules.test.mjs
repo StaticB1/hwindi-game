@@ -80,7 +80,7 @@ test('cannot load while moving fast', () => {
 });
 
 // The fare haggle: the rules every reply keeps, whoever writes it.
-import { makeHaggler, clampReply, localReply, parseOffer, applyReply, modelMessages } from '../public/src/haggle.js';
+import { makeHaggler, clampReply, localReply, parseOffer, applyReply, modelMessages, moodAfter, madeUpWords } from '../public/src/haggle.js';
 import { endHaggle, endChange, rng } from '../public/src/game.js';
 import { makeChange, settleChange, zig, RATE } from '../public/src/change.js';
 import { EVENTS, eventFor } from '../public/src/events.js';
@@ -334,4 +334,46 @@ test('a price the passenger is happy to pay is always a deal', () => {
     assert.deepEqual([c.decision, c.price], ['accept', 0.6]);
   }
   assert.equal(clampReply(h, 0.7, { decision: 'counter', price: 0.5, line: 'ok' }).decision, 'counter');
+});
+
+test('an insult never earns a better offer', () => {
+  const h = { fare: 1, budget: 0.7, stretch: 0.9, last: 0.45, rounds: 0, history: [] };
+  assert.deepEqual(clampReply(h, 1, { decision: 'counter', price: 0.75, tone: 'rude', line: 'x' }), { decision: 'counter', price: 0.45, line: 'x', tone: 'rude' });
+  assert.equal(clampReply(h, 0.6, { decision: 'accept', price: 0.6, tone: 'rude' }).decision, 'counter');
+  assert.equal(clampReply(h, 0.45, { decision: 'accept', price: 0.45, tone: 'rude' }).decision, 'accept'); // their own price still closes it
+  assert.equal(clampReply({ ...h, rounds: 1 }, null, { decision: 'refuse', price: 0, tone: 'rude' }).decision, 'refuse');
+  assert.equal(clampReply(h, null, { decision: 'counter', price: 0.6, tone: 'kind' }).price, 0.6);
+});
+
+test('hitting a moving rival throws both back once; a parked one can be passed', () => {
+  const g = newGame(3);
+  g.started = true;
+  Object.assign(g.kombi, { x: 240, y: 100, vx: 120, vy: 0 });
+  Object.assign(g.rivals[0], { x: 258, y: 100, to: 'rank', wait: 0 });
+  step(g, { right: true }, 1 / 60);
+  step(g, { right: true }, 1 / 60);
+  assert.equal(g.events.filter((e) => e.kind === 'bump').length, 1);
+  assert.ok(g.kombi.vx < 0 && g.rivals[0].wait > 0);
+  const p = newGame(3);
+  p.started = true;
+  Object.assign(p.kombi, { x: 240, y: 100, vx: 120, vy: 0 });
+  Object.assign(p.rivals[0], { x: 258, y: 100, to: 'rank', wait: 3 });
+  step(p, { right: true }, 1 / 60);
+  assert.equal(p.events.filter((e) => e.kind === 'bump').length, 0);
+});
+
+test('a passenger charmed into paying more leaves happy; an insulted one does not', () => {
+  const h = { fare: 1, budget: 0.5, stretch: 0.7, last: 0.4, rounds: 0, history: [] };
+  const warm = structuredClone(h);
+  applyReply(warm, 'x', { decision: 'accept', price: 0.65, line: 'x', tone: 'kind' });
+  assert.equal(moodAfter(warm), 'kind');
+  const hurt = structuredClone(h);
+  applyReply(hurt, 'x', { decision: 'counter', price: 0.4, line: 'x', tone: 'rude' });
+  applyReply(hurt, 'x', { decision: 'accept', price: 0.4, line: 'x' });
+  assert.equal(moodAfter(hurt), 'dear');
+});
+
+test('made-up local sayings are caught; plain lines are not', () => {
+  for (const l of ["Ndapota, I like that, 'kutamba neziso' - playing with the eyes - 55c", "Ah, 'Mwana waBaba', as we say, a child of God, 55c", "As we say, 'moto umodzi siwona', which means one head cannot see everything"]) assert.ok(madeUpWords(l), l);
+  for (const l of ["Ngiyabonga, my grandson, I'll give you 55c", "My friend, a bird in the hand is worth two in the bush, I'll give you 55c", "Aiwa, that's too much, ndapota! 55c", "I'm late, don't you worry, I'll pay 'next week'", "Mukoma, I'll pay double 'next week', 45c"]) assert.ok(!madeUpWords(l), l);
 });

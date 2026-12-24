@@ -30,6 +30,6 @@ body { overflow: hidden; font-family: Rubik, system-ui, sans-serif !important; }
 #f-card .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #f-card .made { position: absolute; left: 80px; right: 80px; top: 64px; }
 #f-card .made h2 { font-size: 46px; margin-bottom: 26px; }
-#f-card .made dl { display: grid; grid-template-columns: 330px 1fr; gap: 0; margin: 0; font-size: 21px; line-height: 1.35; }
+#f-card .made dl { display: grid; grid-template-columns: 380px 1fr; gap: 0; margin: 0; font-size: 30px; line-height: 1.35; }
 #f-card .made dt, #f-card .made dd { margin: 0; padding: 13px 0; border-top: 1px solid #4a4038; }
 #f-card .made dt { font-weight: 700; color: #ffd36b; }

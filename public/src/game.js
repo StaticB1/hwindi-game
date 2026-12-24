@@ -67,6 +67,7 @@ export function newGame(seed = 1, event = EVENTS[0], memory = {}) {
     rivals: makeRivals(),
     event, // today's route event
     fined: 0,
+    bumped: 0, // no second bump before this time
     inZone: false,
     memory: { ...memory },
   };
@@ -235,6 +236,19 @@ export function step(g, input, dt) {
   } else {
     k.vx = 0;
     k.vy = 0;
+  }
+  // hitting a moving rival throws you back, holds them up, and your riders feel it; parked ones you can pass
+  if (g.t > g.bumped && sp > 40) {
+    const r = g.rivals.find((o) => o.wait <= 0 && o.to && Math.hypot(o.x - k.x, o.y - k.y) < 24);
+    if (r) {
+      const d = Math.hypot(k.x - r.x, k.y - r.y) || 1;
+      k.vx = ((k.x - r.x) / d) * 110;
+      k.vy = ((k.y - r.y) / d) * 110;
+      r.wait = 1.5;
+      g.bumped = g.t + 2;
+      if (g.aboard.length) g.ratings.push(3);
+      g.events.push({ t: g.t, kind: 'bump', name: r.name, riders: g.aboard.length });
+    }
   }
   if (sp > 5) k.dir = Math.atan2(k.vy, k.vx);
   // the roadside check: one fine each time you pass through it too fast

@@ -152,6 +152,7 @@ async function talk(said) {
   speak(h.persona, reply.line);
   const state = applyReply(h, said, reply);
   busy = false;
+  if (reply.tone) $('hface').innerHTML = face(h.persona, reply.tone === 'rude' ? 'dear' : 'kind'); // the face follows what you just said
   if (state === 'open') return quick();
   $('hquick').replaceChildren();
   $('hface').innerHTML = face(h.persona, moodAfter(h));
@@ -221,6 +222,8 @@ function news() {
   for (; seen < g.events.length; seen++) {
     const e = g.events[seen];
     if (e.kind === 'rival') say(`Rival ${e.name} picked up ${e.n} waiting at ${stopName[e.stop]}.`);
+    if (e.kind === 'walked') say(`${e.n === 1 ? 'Someone' : `${e.n} people`} gave up waiting at ${stopName[e.stop]}. Your rating drops.`);
+    if (e.kind === 'bump') (fx('wrong'), say(`You hit ${e.name}! ${e.riders ? 'Your riders are not happy.' : 'He hoots at you.'}`));
     if (e.kind === 'fine') (fx('wrong'), say('Too fast through the check: $1 fine.'));
     if (e.kind === 'change' && e.how === 'slow') (fx('wrong'), say(CHANGE_SAY.slow));
   }
@@ -243,7 +246,7 @@ function action() {
     return;
   }
   const r = serveStop(g);
-  if (!r) return say('Slow down at a stop to load.');
+  if (!r) return say(Math.hypot(g.kombi.vx, g.kombi.vy) > 20 ? 'Too fast: let the kombi roll to a stop first.' : 'Stop inside a ring to load.');
   if (r.on.length || r.off.length) fx('door');
   if (r.off.length) fx('coins');
   const parts = [];
@@ -259,7 +262,7 @@ addEventListener('keydown', (e) => {
   const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
   if (n) return giveChange(Number(n[1]) - 1);
   keys[e.code] = true;
-  if (e.code === 'Space') {
+  if (e.code === 'Space' || (e.code === 'Enter' && (!g.started || g.over))) {
     e.preventDefault();
     action();
   }
@@ -292,13 +295,13 @@ function steer() {
   return { up: i.up || dy < -14, down: i.down || dy > 14, left: i.left || dx < -14, right: i.right || dx > 14 };
 }
 
-// What part of the city is on screen. A wide screen shows all of it; a phone follows the kombi closer up.
+// What part of the city is on screen: the view follows the kombi, closer up on a phone.
 const view = { x: 0, y: 0, w: W, h: H, scale: 1 };
 const city = document.createElement('canvas');
 function fit() {
   const phone = innerWidth < 700;
-  view.w = phone ? 420 : W;
-  view.h = phone ? 540 : H;
+  view.w = phone ? 420 : 704;
+  view.h = phone ? 540 : 440;
   view.scale = Math.min(2.5, Math.max(1, (cv.clientWidth / view.w) * (devicePixelRatio || 1))); // sharp at the size it is shown
   cv.width = view.w * view.scale;
   cv.height = view.h * view.scale;
@@ -313,7 +316,7 @@ fit();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const inView = (p) => p.x > view.x + 10 && p.x < view.x + view.w - 10 && p.y > view.y + 10 && p.y < view.y + view.h - 10;
 
-// On a phone: a sign at the edge of the screen for each place your passengers are going.
+// A sign at the edge of the screen for each place your passengers are going.
 function pointer(s, text) {
   const x = clamp(s.x - view.x, 74, view.w - 74);
   const y = clamp(s.y - view.y, 26, view.h - 40);

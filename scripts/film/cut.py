@@ -26,22 +26,35 @@ def zero(name):
 S, P = marks('shift'), marks('phones')
 change = next(v for k, v in S.items() if k.startswith('change') and 'out' in v)
 # plain driving: the longest stretch with no argument and no change
-busy = sorted((v['in'], v['out']) for k, v in S.items() if k.startswith(('cheat', 'change', 'quick')) and 'out' in v)
+busy = sorted((v['in'], v['out']) for k, v in S.items() if k.startswith(('cheat', 'after', 'change', 'quick')) and 'out' in v)
 gaps = [(b[0] - a[1], a[1], b[0]) for a, b in zip([(0, S['drive']['in'])] + busy, busy + [(S['evening']['in'], 0)])]
-_, free, until = max(gaps)
-dusk = max([S['evening']['in'], S['evening']['out'] - 16] + [b for a, b in busy if a >= S['evening']['in']])
+day = [x for x in gaps if x[1] < S['drive']['in'] + 130 and x[0] > 8]  # in daylight, if there is a long enough stretch
+_, free, until = max(day or gaps)
+
+
+def turn(name, keep=9):
+    """A typed line, then the spoken reply: the wait for the model in between is dropped."""
+    say, reply = S[f'{name}-say'], S[f'{name}-reply']
+    return [('shift', say['in'], say['out']), ('shift', reply['in'] - 0.1, min(reply['out'] + 0.2, reply['in'] + keep))]
+
+
+firsts = sorted({k.split('-')[0] for k in S if k.startswith('first')})
+agains = sorted({k.split('-')[0] for k in S if k.startswith('again') and k.endswith('-say')})
 cuts = [
     ('shift', 0, S['title']['out']),
-    ('shift', S['start']['in'], S['start']['out']),
+    ('shift', S['open']['in'], S['open']['out']),
+    *[c for f in firsts for c in turn(f)],
     ('shift', free + 1, min(free + 13, until)),
     ('shift', change['in'], change['out']),
-    ('shift', S['cheat']['in'], S['cheat']['out']),
-    ('shift', dusk, S['evening']['out']),
+    *turn('cheat', 7),
+    ('shift', S['evening']['out'] - 6, S['evening']['out']),
     ('shift', S['again']['in'], S['again']['out']),
+    *[c for a in agains for c in turn(a, 7.5)],
     ('phones', P['phones']['in'], P['phones']['out']),
     ('phones', P['made']['in'], P['made']['out']),
     ('phones', P['link']['in'], P['link']['out']),
 ]
+print('length', round(sum(b - a for _, a, b in cuts), 1))
 offset = {n: zero(n) for n in ('shift', 'phones')}
 print('sync', offset)
 
