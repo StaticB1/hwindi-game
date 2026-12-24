@@ -159,7 +159,8 @@ export function serveStop(g) {
   const on = g.waiting[s.id].splice(0, room);
   for (const p of on) p.boardedAt = g.t;
   g.aboard.push(...on);
-  if (on.length && g.haggles < HAGGLE_MAX && g.rand() < HAGGLE_CHANCE) {
+  // the first loading of a shift always brings an argument: it is the heart of the game
+  if (on.length && g.haggles < HAGGLE_MAX && (!g.haggles || g.rand() < HAGGLE_CHANCE)) {
     const p = on[Math.floor(g.rand() * on.length)];
     g.haggle = { pid: p.id, to: p.to, ...makeHaggler(g.rand, p.fare, g.memory) };
     g.haggles += 1;

@@ -92,6 +92,12 @@ test('offers are read from what the player says', () => {
   assert.equal(parseOffer('50 cents'), 0.5);
   assert.equal(parseOffer('0.80'), 0.8);
   assert.equal(parseOffer('come on sisi'), null);
+  assert.equal(parseOffer('you agree to pay $20'), 20);
+  assert.equal(parseOffer('20 dollars'), 20);
+  assert.equal(parseOffer('not 50c, 80c'), 0.8);
+  assert.equal(parseOffer('75'), 0.75);
+  assert.equal(parseOffer('you have 14 seats to fill, my friend'), null);
+  assert.equal(parseOffer('I waited 10 minutes for you, 80c'), 0.8);
 });
 
 test('no reply can break the money rules', () => {
@@ -299,5 +305,24 @@ test('a shift opens with people already waiting where you start', () => {
     const g = newGame(seed);
     assert.ok(g.waiting.rank.length >= 2);
     assert.equal(Object.values(g.waiting).flat().length, 5);
+  }
+});
+
+test('the first loading of a shift always brings a fare argument', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const g = newGame(seed);
+    g.started = true;
+    assert.ok(serveStop(g).on.length >= 2);
+    assert.ok(g.haggle, `seed ${seed}`);
+  }
+});
+
+test('asking for silly money never closes a deal', () => {
+  const r = rng(3);
+  for (let i = 0; i < 300; i++) {
+    const h = makeHaggler(r, 1);
+    const c = clampReply(h, parseOffer('you agree to pay $20'), { decision: 'accept', price: 20, line: 'ok' });
+    assert.equal(c.decision, 'counter');
+    assert.ok(c.price >= h.last && c.price <= h.stretch);
   }
 });

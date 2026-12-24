@@ -1,9 +1,22 @@
 // Plays the game in headless Chromium at a URL and checks each panel. Usage: node scripts/check-browser.mjs <url>
 // Needs Playwright: PLAYWRIGHT=<path to playwright/index.mjs> if it is not installed here.
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const url = process.argv[2] || 'http://localhost:8090/';
+// Just after a deploy the new files reach the edge one by one: wait until every script served is the one here.
+const src = new URL('../public/src/', import.meta.url);
+const stale = async () => {
+  const same = await Promise.all(readdirSync(src).map(async (f) => {
+    const r = await fetch(new URL(`src/${f}`, url), { cache: 'no-store' });
+    return r.ok && (await r.text()) === readFileSync(new URL(f, src), 'utf8');
+  }));
+  return same.includes(false);
+};
+for (let i = 0; await stale(); i++) {
+  assert.ok(i < 20, `${url} does not serve the files in this checkout`);
+  await new Promise((r) => setTimeout(r, 1000));
+}
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const b = await chromium.launch();

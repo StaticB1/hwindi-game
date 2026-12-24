@@ -22,13 +22,16 @@ Some passengers argue the fare: type what you say (name a price, make a promise)
 
 ## How AI plays in the game: the fare haggle
 
-About one loading in three, a passenger argues the fare. Each is an invented character (`public/src/haggle.js`)
+On the first loading of a shift, and about one in three after that, a passenger argues the fare. Each is an invented character (`public/src/haggle.js`)
 with a hidden budget and a higher "stretch" price that kindness, humour or a real offer can unlock. What you type
 goes to `POST /api/haggle` on the game's Worker (`src/worker.js`), which asks a language model on Cloudflare Workers
 AI (Llama 3.3 70B) to answer in character. The game's money rules (`clampReply`) are applied to every reply, so the
 model can voice and judge the argument but never pay more than the stretch, go back on its own offer, or be talked
 into anything by text that tries to give it orders. A daily cap on model calls (a KV counter, 400 a day) bounds the
 cost; past it, or offline, the same rules answer with set lines. The clock stops while you argue.
+
+The six passengers remember how you treated them (`MEMORY` in `public/src/haggle.js`): a fair ride opens the purse next time,
+a squeezed or abandoned passenger is wary. The memory stays in the player's browser.
 
 Each passenger has a voice. Their greeting is an mp3 made once (`public/voice/`, by `scripts/voices.mjs`), so opening
 an argument costs nothing; each reply is spoken through `POST /api/voice` on the Worker (Workers AI text-to-speech,
@@ -48,7 +51,7 @@ The Sound button or M turns the voices off, and the choice is remembered.
 ## Art and sound
 
 Every picture is drawn by code on the canvas (`public/src/art.js`) and every effect, the engine and the music are made by
-the browser as you play (`public/src/sound.js`). There are no image files, samples or recordings apart from the
+the browser as you play (`public/src/sound.js`). The faces are drawn by code too (`public/src/faces.js`). There are no image files, samples or recordings apart from the
 passengers' greetings in `public/voice/`. The sound button or M turns everything off.
 
 ## Status
@@ -71,7 +74,12 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
   daily event and prints the spread of scores. It found three faults, now fixed: rain made the kombi faster instead of only
   sliding, the fuel day changed nothing, and the two rivals took two passengers in three. A driver who plans now carries
   more people than either rival; planning and fair play beats short-changing, which beats driving in a circle. 17 tests.
-- Next: the PDF, cover and video, then the blind judge. Move the voices to ElevenLabs once
+- Day 8 (24 Dec 2026): the named passengers remember you between shifts (fair, squeezed or left to walk): it changes their
+  greeting, their budget and what the model is told, and is kept only on the player's device. Drawn faces, a dashboard whose
+  seats take the colour of each rider's stop, people waiting from the first second. A test judge that did not know whose game
+  was whose played five entries; its findings are fixed: "$20" was read as 20 cents, the first loading now always brings an
+  argument, and the last word and the agreed fare stay on screen. 21 tests.
+- Next: the PDF, cover and video. Move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
 
 ## Tools and models used, and what each did

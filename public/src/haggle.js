@@ -84,15 +84,21 @@ export function persona(id) {
 }
 
 // Money in what the player typed: "$1", "1 dollar", "0.75", "75c", "50 cents". null if none.
+// A price with its unit wins over a bare number, and the last one said wins ("not 50c, 80c"). Dollars are always
+// dollars: "$20" is twenty dollars, never 20 cents. A bare number counts only as a price on its own ("75", "ok 80"),
+// so "you have 14 seats" is talk, not an offer.
 export function parseOffer(text) {
   const t = String(text || '').toLowerCase();
-  const c = t.match(/(\d{1,3})\s*(c\b|cents?\b)/);
-  if (c) return r05(Number(c[1]) / 100);
-  const d = t.match(/\$?\s*(\d+(?:\.\d{1,2})?)/);
-  if (!d) return null;
-  const v = Number(d[1]);
-  if (!Number.isFinite(v) || v <= 0) return null;
-  return r05(v > 5 ? v / 100 : v); // "75" on its own means cents
+  const found = [...t.matchAll(/\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(dollars?\b|bucks?\b|usd\b|c\b|cents?\b)/g)].at(-1);
+  let v = null;
+  if (found) v = found[1] != null ? Number(found[1]) : Number(found[2]) / (found[3].startsWith('c') ? 100 : 1);
+  else {
+    const bare = t.match(/\d+(?:\.\d+)?/g);
+    if (bare && bare.length === 1 && (bare[0].includes('.') || t.trim().split(/\s+/).length <= 3)) v = Number(bare[0]);
+    if (v != null && v >= 10 && v <= 100) v /= 100; // "75" on its own means cents
+  }
+  if (v == null || !Number.isFinite(v) || v <= 0) return null;
+  return Math.max(0.05, r05(v));
 }
 
 export const money = (v) => (v >= 1 ? `$${v.toFixed(2)}` : `${Math.round(v * 100)}c`);

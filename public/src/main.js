@@ -144,7 +144,7 @@ async function talk(said) {
   const offer = /deal/i.test(said) && parseOffer(said) == null ? h.last : parseOffer(said);
   let reply;
   if (offer != null && offer <= h.last) {
-    reply = { decision: 'accept', price: offer, line: 'Ngiyabonga! Now drive.' }; // they get their own price
+    reply = { decision: 'accept', price: h.last, line: `${money(h.last)}, as I said. Now drive!` }; // never below what they offered
   } else {
     try {
       const r = await fetch('api/haggle', {
@@ -165,6 +165,10 @@ async function talk(said) {
   if (state === 'open') return quick();
   $('hquick').replaceChildren();
   $('hface').innerHTML = face(h.persona, moodAfter(h));
+  const end = document.createElement('div');
+  end.className = state;
+  end.textContent = state === 'deal' ? `Deal: ${money(reply.price)}` : 'Got off';
+  $('hquick').append(end);
   setTimeout(() => {
     endHaggle(g);
     localStorage.setItem('hwindi-memory', JSON.stringify(g.memory));
@@ -172,7 +176,7 @@ async function talk(said) {
     $('haggle').classList.remove('on');
     $('hsay').blur();
     say(state === 'deal' ? `Deal: ${money(reply.price)}. Drive on!` : 'The passenger got off. Seat empty.');
-  }, 1100);
+  }, 2400); // long enough to read the last word
 }
 
 $('hform').addEventListener('submit', (e) => {
@@ -219,7 +223,7 @@ function news() {
   if (seen > g.events.length) seen = 0;
   for (; seen < g.events.length; seen++) {
     const e = g.events[seen];
-    if (e.kind === 'rival') say(`${e.name} took ${e.n} of your passengers at ${stopName[e.stop]}.`);
+    if (e.kind === 'rival') say(`Rival ${e.name} picked up ${e.n} waiting at ${stopName[e.stop]}.`);
     if (e.kind === 'fine') (fx('wrong'), say('Too fast through the check: $1 fine.'));
     if (e.kind === 'change' && e.how === 'slow') (fx('wrong'), say(CHANGE_SAY.slow));
   }
@@ -421,7 +425,7 @@ function showCard() {
   if (want === 'end') {
     fx('end');
     $('ctitle').textContent = `${score(g)} points`;
-    $('ctext').textContent = `End of the shift: $${g.cash.toFixed(2)} from ${g.delivered} passengers, rating ${rating(g).toFixed(1)}. Rivals took ${g.rivals.reduce((a, r) => a + r.took, 0)} of your passengers.`;
+    $('ctext').textContent = `End of the shift: $${g.cash.toFixed(2)} from ${g.delivered} passengers, rating ${rating(g).toFixed(1)}. Rivals took ${g.rivals.reduce((a, r) => a + r.took, 0)} people off the stops first.`;
     $('go').textContent = 'Drive another shift';
   }
 }
