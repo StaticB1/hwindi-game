@@ -2,7 +2,7 @@
 // where a passenger's reply comes from a language model on Workers AI. The game's money rules
 // (haggle.js clampReply) are applied to every reply, so the model can never break them.
 // A daily cap on model calls (KV counter) keeps spending bounded; past it the game's own rules reply.
-import { clampReply, lineFor, localReply, modelMessages, money, parseOffer, VOICES } from '../public/src/haggle.js';
+import { clampReply, lineFor, localReply, MEMORY, modelMessages, money, parseOffer, VOICES } from '../public/src/haggle.js';
 
 export const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const DAILY_CAP = 400;
@@ -27,7 +27,8 @@ export function readHaggle(b) {
     .slice(-8)
     .filter((m) => m && (m.who === 'hwindi' || m.who === 'passenger'))
     .map((m) => ({ who: m.who, text: String(m.text || '').slice(0, 220) }));
-  return { persona: h.persona.slice(0, 20), fare, budget: Math.min(budget, fare), stretch: Math.min(stretch, fare), last, rounds, history };
+  const mood = typeof h.mood === 'string' && Object.hasOwn(MEMORY, h.mood) ? h.mood : null;
+  return { persona: h.persona.slice(0, 20), mood, fare, budget: Math.min(budget, fare), stretch: Math.min(stretch, fare), last, rounds, history };
 }
 
 export function parseModel(text) {

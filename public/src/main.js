@@ -1,7 +1,8 @@
 import { W, H, ROAD, STOPS, SEATS, ROUND_SECONDS, newGame, step, serveStop, rating, score, endHaggle, endChange } from './game.js';
 import { RATE, CHANGE_SECONDS } from './change.js';
 import { EVENTS, eventFor } from './events.js';
-import { persona, money, parseOffer, localReply, applyReply, VOICES } from './haggle.js';
+import { PERSONAS, MEMORY, persona, money, parseOffer, localReply, applyReply, moodAfter, greeting, greetingFile } from './haggle.js';
+import { face } from './faces.js';
 import { paintCity, van, person, sign, rain, SIGN } from './art.js';
 import { wake, hush, fx, drive } from './sound.js';
 
@@ -13,7 +14,17 @@ const stopName = Object.fromEntries(STOPS.map((s) => [s.id, s.name]));
 // Today's event; ?event=rain (any id in events.js) picks one, for judges and tests.
 const asked = new URLSearchParams(location.search).get('event');
 const today = EVENTS.find((e) => e.id === asked) || eventFor();
-let g = newGame(Date.now() % 100000, today);
+
+// The named passengers remember you from one shift to the next, on this device only.
+function remembered() {
+  try {
+    const m = JSON.parse(localStorage.getItem('hwindi-memory') || '{}');
+    return Object.fromEntries(PERSONAS.filter((p) => Object.hasOwn(MEMORY, String(m[p.id]))).map((p) => [p.id, m[p.id]]));
+  } catch {
+    return {};
+  }
+}
+let g = newGame(Date.now() % 100000, today, remembered());
 const keys = {};
 const input = () => ({
   up: keys.ArrowUp || keys.KeyW,
@@ -55,6 +66,9 @@ function play(src) {
   if (muted) return;
   if (playing) playing.pause();
   playing = new Audio(src);
+  const lips = (on) => $('hface').classList.toggle('talking', on);
+  playing.addEventListener('playing', () => lips(true));
+  for (const e of ['ended', 'pause', 'error']) playing.addEventListener(e, () => lips(false));
   playing.play().catch(() => {});
 }
 
@@ -100,15 +114,21 @@ function quick() {
   add(`${money(h.fare)}, it is the fare`, `It is ${money(h.fare)}, everybody pays ${money(h.fare)}.`, true);
 }
 
+const REMEMBERS = {
+  kind: 'Remembers a fair ride with you.',
+  dear: 'Remembers paying you too much.',
+  left: 'Remembers having to walk.',
+};
 function openHaggle() {
   const h = g.haggle;
   hagOpen = h;
   const p = persona(h.persona);
   $('hwho').textContent = `${p.name}, going to ${stopName[h.to]}`;
   $('hlog').replaceChildren();
-  const v = VOICES[h.persona];
-  hline('them', `${v.greet} ${money(h.fare)} to ${stopName[h.to]}? I have ${money(h.last)}.`);
-  play(`voice/${h.persona}.mp3`);
+  $('hface').innerHTML = face(h.persona, h.mood);
+  $('hmem').textContent = REMEMBERS[h.mood] || 'You have not met before.';
+  hline('them', `${greeting(h.persona, h.mood)} ${money(h.fare)} to ${stopName[h.to]}? I have ${money(h.last)}.`);
+  play(greetingFile(h.persona, h.mood));
   $('haggle').classList.add('on');
   quick();
   $('hsay').value = '';
@@ -144,8 +164,10 @@ async function talk(said) {
   busy = false;
   if (state === 'open') return quick();
   $('hquick').replaceChildren();
+  $('hface').innerHTML = face(h.persona, moodAfter(h));
   setTimeout(() => {
     endHaggle(g);
+    localStorage.setItem('hwindi-memory', JSON.stringify(g.memory));
     hagOpen = null;
     $('haggle').classList.remove('on');
     $('hsay').blur();
@@ -213,7 +235,7 @@ function action() {
     return;
   }
   if (g.over) {
-    g = newGame(Date.now() % 100000, today);
+    g = newGame(Date.now() % 100000, today, g.memory);
     g.started = true;
     fx('hoot');
     say('New round. Town! Town!');
@@ -276,7 +298,7 @@ function fit() {
   const phone = innerWidth < 700;
   view.w = phone ? 420 : W;
   view.h = phone ? 540 : H;
-  view.scale = Math.min(2, Math.max(1, devicePixelRatio || 1));
+  view.scale = Math.min(2.5, Math.max(1, (cv.clientWidth / view.w) * (devicePixelRatio || 1))); // sharp at the size it is shown
   cv.width = view.w * view.scale;
   cv.height = view.h * view.scale;
   city.width = W * view.scale;
@@ -307,6 +329,7 @@ function pointer(s, text) {
   ctx.restore();
 }
 
+let seatsShown = null;
 function draw() {
   const k = g.kombi;
   view.x = clamp(k.x - view.w / 2, 0, W - view.w);
@@ -362,12 +385,25 @@ function draw() {
   const left = Math.max(0, ROUND_SECONDS - g.t);
   $('time').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   $('cash').textContent = `$${g.cash.toFixed(2)}`;
-  $('seats').textContent = `${g.aboard.length}/${SEATS} seats`;
-  $('mood').textContent = `Rating ${rating(g).toFixed(1)}`;
+  $('time').className = left <= 30 ? 'late' : '';
+  $('mood').textContent = `★ ${rating(g).toFixed(1)}`;
+  const seats = g.aboard.map((p) => p.to).sort().join();
+  if (seats !== seatsShown) {
+    // each seat takes the colour of the stop its passenger is going to
+    seatsShown = seats;
+    const to = seats ? seats.split(',') : [];
+    $('dots').replaceChildren(...Array.from({ length: SEATS }, (_, i) => {
+      const d = document.createElement('i');
+      if (to[i]) d.style.background = SIGN[to[i]];
+      return d;
+    }));
+    $('dots').setAttribute('aria-label', `${to.length} of ${SEATS} seats taken`);
+  }
 }
 
 // The card over the city: how to play before a shift, the takings after it.
 let card = '';
+const WILL = { kind: 'will look for your kombi', dear: 'says you charge too much', left: 'had to walk' };
 function showCard() {
   const want = !g.started ? 'start' : g.over ? 'end' : '';
   if (want === card) return;
@@ -379,6 +415,9 @@ function showCard() {
     $('ctext').textContent = 'You drive the kombi and you collect the fares. Three minutes of rush hour. Go.';
     $('go').textContent = 'Start the shift';
   }
+  const met = PERSONAS.filter((p) => g.memory[p.id]);
+  $('riders').hidden = want !== 'end' || !met.length;
+  $('riders').innerHTML = met.map((p) => `<div class="face">${face(p.id, g.memory[p.id])}<b>${p.name}</b>${WILL[g.memory[p.id]]}</div>`).join('');
   if (want === 'end') {
     fx('end');
     $('ctitle').textContent = `${score(g)} points`;

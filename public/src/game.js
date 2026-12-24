@@ -1,6 +1,6 @@
 // Hwindi game rules, with no drawing, so tests and bots can run them in Node.
 // The city, its stops and its people are invented for this game.
-import { makeHaggler } from './haggle.js';
+import { makeHaggler, moodAfter } from './haggle.js';
 import { makeChange, settleChange, CHANGE_CHANCE, CHANGE_MAX } from './change.js';
 import { makeRivals, stepRivals } from './rivals.js';
 import { EVENTS, CHECK_SPEED, FINE } from './events.js';
@@ -43,8 +43,9 @@ export function onRoad(x, y) {
   return ROADS_X.some((rx) => Math.abs(x - rx) <= half) || ROADS_Y.some((ry) => Math.abs(y - ry) <= half);
 }
 
-export function newGame(seed = 1, event = EVENTS[0]) {
-  return {
+// memory: how each named passenger was treated on earlier shifts (haggle.js); this shift adds to it.
+export function newGame(seed = 1, event = EVENTS[0], memory = {}) {
+  const g = {
     seed,
     rand: rng(seed),
     t: 0,
@@ -67,14 +68,18 @@ export function newGame(seed = 1, event = EVENTS[0]) {
     event, // today's route event
     fined: 0,
     inZone: false,
+    memory: { ...memory },
   };
+  // The shift opens on a busy street: two people at the Rank, where you start, and three elsewhere.
+  for (const at of ['rank', 'rank', null, null, null]) spawn(g, at);
+  return g;
 }
 
 const PATIENCE = [25, 45]; // seconds a waiting passenger waits before walking off
 const RIDE_PATIENCE = 60; // seconds before a rider is unhappy
 
-function spawn(g) {
-  const from = STOPS[Math.floor(g.rand() * STOPS.length)];
+function spawn(g, at = null) {
+  const from = at ? STOPS.find((s) => s.id === at) : STOPS[Math.floor(g.rand() * STOPS.length)];
   let to = from;
   if (g.event.busy && g.rand() < 0.45) to = STOPS.find((s) => s.id === g.event.busy);
   while (to.id === from.id) to = STOPS[Math.floor(g.rand() * STOPS.length)];
@@ -104,6 +109,8 @@ export const HAGGLE_MAX = 6; // at most this many arguments a shift
 export function endHaggle(g) {
   const h = g.haggle;
   if (!h) return;
+  const mood = moodAfter(h);
+  if (mood && h.persona) g.memory[h.persona] = mood;
   const p = g.aboard.find((x) => x.id === h.pid);
   if (p && h.result && h.result.deal) {
     p.fare = h.result.price;
@@ -154,7 +161,7 @@ export function serveStop(g) {
   g.aboard.push(...on);
   if (on.length && g.haggles < HAGGLE_MAX && g.rand() < HAGGLE_CHANCE) {
     const p = on[Math.floor(g.rand() * on.length)];
-    g.haggle = { pid: p.id, to: p.to, ...makeHaggler(g.rand, p.fare) };
+    g.haggle = { pid: p.id, to: p.to, ...makeHaggler(g.rand, p.fare, g.memory) };
     g.haggles += 1;
   }
   if (off.length && !g.haggle && g.changes < CHANGE_MAX && g.rand() < CHANGE_CHANCE) {

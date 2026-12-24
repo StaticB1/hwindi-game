@@ -261,3 +261,43 @@ test('rain slides without being faster than a dry road, and the fuel day is real
   assert.ok(rain.slide > dry.slide * 1.5, `rain slides ${rain.slide}, dry ${dry.slide}`);
   assert.ok(run('fuel').top < dry.top * 0.8);
 });
+
+test('passengers remember how you treated them, and it changes what they pay', async () => {
+  const { existsSync } = await import('node:fs');
+  const { PERSONAS, MEMORY, greeting, greetingFile, moodAfter } = await import('../public/src/haggle.js');
+  assert.equal(moodAfter({ budget: 0.7, result: { deal: true, price: 0.7 } }), 'kind');
+  assert.equal(moodAfter({ budget: 0.7, result: { deal: true, price: 0.75 } }), 'dear');
+  assert.equal(moodAfter({ budget: 0.7, result: { deal: false } }), 'left');
+  for (const p of PERSONAS) for (const mood of Object.keys(MEMORY)) {
+    assert.notEqual(greeting(p.id, mood), greeting(p.id, null));
+    assert.ok(existsSync(new URL(`../public/${greetingFile(p.id, mood)}`, import.meta.url)), greetingFile(p.id, mood));
+  }
+  const purse = (mood) => {
+    const memory = Object.fromEntries(PERSONAS.map((p) => [p.id, mood]));
+    const r = rng(9);
+    let sum = 0;
+    for (let i = 0; i < 1000; i++) {
+      const h = makeHaggler(r, i % 2 ? 1 : 0.5, memory);
+      assert.ok(h.budget <= h.stretch && h.stretch <= h.fare && h.last <= h.budget, JSON.stringify(h));
+      sum += h.stretch;
+    }
+    return sum;
+  };
+  assert.ok(purse('kind') > purse(undefined) && purse(undefined) > purse('dear'));
+  const g = newGame(2, undefined, { nurse: 'kind' });
+  g.haggle = { pid: 1, persona: 'gogo', budget: 0.5, result: { deal: false } };
+  endHaggle(g);
+  assert.deepEqual(g.memory, { nurse: 'kind', gogo: 'left' });
+  const told = (mood) => modelMessages({ ...makeHaggler(rng(1), 1), mood }, 'hi', null)[0].content;
+  assert.match(told('dear'), /squeezed/);
+  assert.doesNotMatch(told('constructor'), /You remember/);
+  assert.equal(readHaggle({ haggle: { persona: 'gogo', mood: '__proto__', fare: 1, budget: 0.5, stretch: 0.6, last: 0.4, rounds: 0 } }).mood, null);
+});
+
+test('a shift opens with people already waiting where you start', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const g = newGame(seed);
+    assert.ok(g.waiting.rank.length >= 2);
+    assert.equal(Object.values(g.waiting).flat().length, 5);
+  }
+});

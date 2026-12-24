@@ -23,15 +23,60 @@ export const VOICES = {
   nurse: { speaker: 'athena', greet: 'I just did twelve hours keeping this city alive. Be kind.' },
 };
 
+// How a passenger remembers the last fare they argued with you, and what they say about it next time.
+// kind: you let them ride at a price they were happy with. dear: you squeezed them. left: they had to get off.
+export const MEMORY = {
+  kind: {
+    told: 'You remember this conductor: last time they gave you a fair price, and you were happy. Be warmer, and mention it.',
+    gogo: 'My grandson, I remember you! Last time you were kind to me.',
+    student: 'Mukoma, my favourite kombi! You looked after me last time.',
+    vendor: 'Ah, it is you! Last time you were fair to me.',
+    clerk: 'My friend, good. Last time you were reasonable.',
+    preacher: 'My son! I prayed for you after the last ride.',
+    nurse: 'Oh good, the decent one. You were kind last time.',
+  },
+  dear: {
+    told: 'You remember this conductor: last time they squeezed too much money out of you. Be wary, and mention it.',
+    gogo: 'Hayi, you again! Last time you took my vegetable money.',
+    student: 'Mukoma, not again. Last time you finished my lunch money!',
+    vendor: 'Aiwa, I know you! You overcharged me last time.',
+    clerk: 'My friend, I wrote down what you charged me last time.',
+    preacher: 'My son, I forgave last time. I did not forget the price.',
+    nurse: 'You. I remember your prices. I have not forgotten.',
+  },
+  left: {
+    told: 'You remember this conductor: last time you could not agree and you had to get off and walk. You are still hurt, and mention it.',
+    gogo: 'You! Last time you left your grandmother on the road.',
+    student: 'Mukoma, last time I walked. I missed my exam!',
+    vendor: 'You again? Last time I carried my tomatoes on my head.',
+    clerk: 'Last time I walked, my friend, and I was late.',
+    preacher: 'My son, last time I walked, and I preached about you.',
+    nurse: 'Last time you made me walk home after a night shift.',
+  },
+};
+const known = (mood) => (Object.hasOwn(MEMORY, String(mood)) ? String(mood) : null);
+export const greeting = (id, mood) => (known(mood) ? MEMORY[mood][id] : VOICES[id].greet);
+export const greetingFile = (id, mood) => `voice/${id}${known(mood) ? `-${mood}` : ''}.mp3`;
+
+// What a settled argument leaves in the passenger's mind.
+export function moodAfter(h) {
+  if (!h.result) return null;
+  if (!h.result.deal) return 'left';
+  return h.result.price <= h.budget + 1e-9 ? 'kind' : 'dear';
+}
+
 const r05 = (x) => Math.round(x * 20) / 20; // to 5 cents
 
 // A boarding passenger who wants to argue. fare: what the kombi asks (USD).
-export function makeHaggler(rand, fare) {
+// memory: { <passenger id>: 'kind' | 'dear' | 'left' }. A fair ride opens the purse next time; a bad one closes it.
+export function makeHaggler(rand, fare, memory = {}) {
   const persona = PERSONAS[Math.floor(rand() * PERSONAS.length)];
-  const budget = Math.max(0.2, r05(fare * (0.5 + rand() * 0.45))); // what they will pay easily
-  const stretch = Math.min(fare, r05(budget + fare * 0.25)); // the most a good talker gets out of them
+  const mood = known(memory[persona.id]);
+  const trust = mood === 'kind' ? 0.15 : mood ? -0.15 : 0;
+  const budget = Math.min(fare, Math.max(0.2, r05(fare * (0.5 + rand() * 0.45 + trust)))); // what they will pay easily
+  const stretch = Math.min(fare, r05(budget + fare * (mood === 'dear' || mood === 'left' ? 0.15 : 0.25))); // the most a good talker gets out of them
   const opening = Math.max(0.1, r05(budget * (0.6 + rand() * 0.25))); // their first offer, below budget
-  return { persona: persona.id, fare, budget, stretch, last: opening, rounds: 0, history: [] };
+  return { persona: persona.id, mood, fare, budget, stretch, last: opening, rounds: 0, history: [] };
 }
 
 export function persona(id) {
@@ -117,6 +162,7 @@ export function modelMessages(h, said, offer) {
   const sys = [
     `You are ${p.name}, ${p.who}, a passenger on a minibus taxi (kombi) in an invented southern African city.`,
     `Your manner: ${p.style}. Speak mostly English, with a few local words. One or two short spoken sentences, no stage directions.`,
+    ...(known(h.mood) ? [MEMORY[h.mood].told] : []),
     `The conductor (hwindi) asks ${money(h.fare)}. You will gladly pay up to ${money(h.budget)}.`,
     `If the conductor is kind, funny or offers something real (a drop at your door, help with bags), you may go up to ${money(h.stretch)}, never more.`,
     `Your last offer was ${money(h.last)}. Never offer less than that. ${h.rounds >= 2 ? 'You may refuse and get off if they will not come down.' : 'Do not get off yet.'}`,
