@@ -138,7 +138,7 @@ function openHaggle() {
 
 async function talk(said) {
   const h = g.haggle;
-  if (!h || busy || !String(said).trim()) return;
+  if (!h || h.result || busy || !String(said).trim()) return;
   busy = true;
   hline('you', said);
   const offer = /deal/i.test(said) && parseOffer(said) == null ? h.last : parseOffer(said);
