@@ -1,6 +1,6 @@
 // Every sound here is made by the browser as you play (Web Audio): no recordings, no samples.
 let ac = null;
-let master, engine, engineGain, noise;
+let master, engine, engineGain, noise, band;
 let quiet = false;
 
 // Browsers allow sound only after a tap or a key, so this is called from the first one.
@@ -12,6 +12,8 @@ export function wake() {
   master = ac.createGain();
   master.gain.value = quiet ? 0 : 0.5;
   master.connect(ac.destination);
+  band = ac.createGain(); // the music, on its own fader so it can drop under a voice
+  band.connect(master);
   engine = ac.createOscillator();
   engine.type = 'sawtooth';
   const low = ac.createBiquadFilter();
@@ -31,7 +33,7 @@ export function hush(on) {
   if (ac) master.gain.setTargetAtTime(on ? 0 : 0.5, ac.currentTime, 0.03);
 }
 
-function tone(freq, at, long, vol, type = 'sine') {
+function tone(freq, at, long, vol, type = 'sine', to = master) {
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
@@ -39,7 +41,7 @@ function tone(freq, at, long, vol, type = 'sine') {
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(vol, at + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, at + long);
-  o.connect(g).connect(master);
+  o.connect(g).connect(to);
   o.start(at);
   o.stop(at + long + 0.02);
 }
@@ -75,17 +77,23 @@ const note = (n) => 392 * 2 ** (n / 12);
 let next = 0;
 let beat = 0;
 
-// Called every frame. speed: the kombi's, 0 to about 230. on: a shift is being driven.
-export function drive(speed, on) {
-  if (!ac) return;
-  engine.frequency.setTargetAtTime(46 + speed * 0.32, ac.currentTime, 0.06);
-  engineGain.gain.setTargetAtTime(on ? 0.1 + speed * 0.0006 : 0, ac.currentTime, 0.1);
-  if (!on || quiet) return void (next = 0);
+// Called every frame while there should be music. soft: someone is talking.
+export function tune(soft) {
+  if (!ac || quiet) return;
+  band.gain.setTargetAtTime(soft ? 0.3 : 1, ac.currentTime, 0.15);
   if (next < ac.currentTime) next = ac.currentTime + 0.05;
   while (next < ac.currentTime + 0.2) {
     const i = beat++ % 16;
-    tone(note(HIGH[i]), next, 0.5, 0.055, 'triangle');
-    if (LOW[i] != null) tone(note(LOW[i] - 12), next, 0.7, 0.08);
+    tone(note(HIGH[i]), next, 0.5, 0.12, 'triangle', band);
+    if (LOW[i] != null) tone(note(LOW[i] - 12), next, 0.7, 0.16, 'sine', band);
     next += 0.19;
   }
+}
+
+// Called every frame. speed: the kombi's, 0 to about 130. on: a shift is being driven. talking: a fare argument is open.
+export function drive(speed, on, talking) {
+  if (!ac) return;
+  engine.frequency.setTargetAtTime(46 + speed * 0.32, ac.currentTime, 0.06);
+  engineGain.gain.setTargetAtTime(on && !talking ? 0.03 + speed * 0.0002 : 0, ac.currentTime, 0.1);
+  if (on) tune(talking);
 }

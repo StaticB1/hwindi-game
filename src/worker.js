@@ -96,13 +96,9 @@ async function audioBytes(out) {
 }
 
 async function voice(request, env, ctx) {
-  let b;
-  try {
-    b = await request.json();
-  } catch {
-    return json({ error: 'bad json' }, 400);
-  }
-  const v = readVoice(b);
+  // a GET, so the browser's own player can start on the first bytes: waiting for the whole file took 3 to 7 seconds
+  const q = new URL(request.url).searchParams;
+  const v = readVoice({ persona: q.get('persona'), text: q.get('text') });
   if (!v) return json({ error: 'bad voice' }, 400);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${v.speaker}|${v.text}`));
   const id = [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
@@ -114,7 +110,7 @@ async function voice(request, env, ctx) {
   if (!env.AI || !(await underCap(env, 'voice', VOICE_CAP))) return new Response(null, { status: 204 });
   try {
     const out = await env.AI.run(VOICE_MODEL, { text: v.text, speaker: v.speaker, encoding: 'mp3' });
-    const res = new Response(await audioBytes(out), {
+    const res = new Response(out instanceof ReadableStream ? out : await audioBytes(out), {
       headers: { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=604800', 'x-robots-tag': 'noindex, nofollow' },
     });
     if (cache) ctx.waitUntil(cache.put(key, res.clone()));
@@ -129,7 +125,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/voice') {
-      if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+      if (request.method !== 'GET') return json({ error: 'GET only' }, 405);
       return voice(request, env, ctx);
     }
     if (url.pathname === '/api/haggle') {

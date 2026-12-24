@@ -34,7 +34,7 @@ The six passengers remember how you treated them (`MEMORY` in `public/src/haggle
 a squeezed or abandoned passenger is wary. The memory stays in the player's browser.
 
 Each passenger has a voice. Their greeting is an mp3 made once (`public/voice/`, by `scripts/voices.mjs`), so opening
-an argument costs nothing; each reply is spoken through `POST /api/voice` on the Worker (Workers AI text-to-speech,
+an argument costs nothing; each reply is streamed from `GET /api/voice` on the Worker (Workers AI text-to-speech,
 Deepgram Aura-2, a different speaker per passenger, 600 a day). Past the cap or offline the words show without sound.
 The Sound button or M turns the voices off, and the choice is remembered.
 
@@ -79,16 +79,36 @@ passengers' greetings in `public/voice/`. The sound button or M turns everything
   seats take the colour of each rider's stop, people waiting from the first second. A test judge that did not know whose game
   was whose played five entries; its findings are fixed: "$20" was read as 20 cents, the first loading now always brings an
   argument, and the last word and the agreed fare stay on screen. 21 tests.
-- Next: the PDF, cover and video. Move the voices to ElevenLabs once
+- Day 9 (24 Dec 2026): cover, presentation and video (`media/`), all made by `scripts/film/`. Filming the live game found five
+  faults, now fixed: a passenger could turn down a price they were happy to pay, one took "$20" for 20 cents, the engine drowned
+  the music, spoken replies often came after the panel had closed (they now stream, and the panel waits for them), and the sound
+  button was cut off on narrow phones. Kindness now moves a passenger's offer. 22 tests.
+- Next: move the voices to ElevenLabs once
   the hackathon's Creator code arrives (its side prize is for ElevenLabs builds).
+
+## The cover, presentation and video
+
+`media/cover.png`, `media/hwindi-presentation.pdf` and `media/hwindi-demo.mp4` are made by code in `scripts/film/`. The video is the
+live game: a script types, presses the keys and shows the captions; the passengers' lines and voices are what the models said in that
+take, and the sound is the game's own. The card "Hidden from the player" reads the passenger's real numbers from the game.
+
+    export PLAYWRIGHT=<path to playwright/index.mjs> OUT=/tmp/hwindi-film
+    node scripts/film/cover.mjs
+    TAKE=shift  xvfb-run -a -s "-screen 0 1920x1300x24" node scripts/film/record.mjs   # about 5 minutes
+    TAKE=phones xvfb-run -a -s "-screen 0 1920x1300x24" node scripts/film/record.mjs
+    python3 scripts/film/cut.py
+    SHOTS=media/shots node scripts/film/deck.mjs
 
 ## Tools and models used, and what each did
 
 | Tool | What it did |
 | --- | --- |
 | Claude Code (Claude Opus 5.5, then Opus 5.6 from day 5) | Wrote the game code, tests and this README, including the code that draws the city and makes the sound and music |
-| Playwright (headless Chromium) | Played the game in a real browser to check it runs without errors |
+| Playwright (headless Chromium) | Played the game in a real browser to check it runs without errors, and to film it |
 | ZimRate (our own site, built before the hackathon) | Source of the dated USD to ZiG rate used for change |
+| ffmpeg | Records and cuts the video |
+| Bowlby One and Rubik (SIL Open Font License, `media/fonts/`) | Lettering on the cover, presentation and video |
+| Cloudflare Workers AI, Whisper large v3 turbo | Wrote down the finished video's speech, to check the voices can be understood |
 | Node.js test runner | Runs the scripted-bot rules tests |
 | Cloudflare Workers (static assets) | Hosts the playable judge link |
 | Cloudflare Workers AI, Llama 3.3 70B Instruct (fp8 fast) | Plays the passengers in the fare haggle, live in the game |

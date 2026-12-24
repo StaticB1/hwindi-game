@@ -326,3 +326,12 @@ test('asking for silly money never closes a deal', () => {
     assert.ok(c.price >= h.last && c.price <= h.stretch);
   }
 });
+
+test('a price the passenger is happy to pay is always a deal', () => {
+  const h = { persona: 'gogo', fare: 1, budget: 0.65, stretch: 0.9, last: 0.45, rounds: 0, history: [] };
+  for (const decision of ['counter', 'refuse', 'accept']) {
+    const c = clampReply(h, 0.6, { decision, price: 0.5, line: 'ok' });
+    assert.deepEqual([c.decision, c.price], ['accept', 0.6]);
+  }
+  assert.equal(clampReply(h, 0.7, { decision: 'counter', price: 0.5, line: 'ok' }).decision, 'counter');
+});

@@ -72,20 +72,9 @@ function play(src) {
   playing.play().catch(() => {});
 }
 
-async function speak(id, text) {
-  if (muted) return;
-  try {
-    const r = await fetch('api/voice', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ persona: id, text }),
-    });
-    if (r.status !== 200) return; // capped or failed: words only
-    const url = URL.createObjectURL(await r.blob());
-    if (g.haggle && g.haggle.persona === id) play(url);
-  } catch {
-    /* offline: words only */
-  }
+// The reply plays as it arrives. Capped, failed or offline: words only.
+function speak(id, text) {
+  play(`api/voice?${new URLSearchParams({ persona: id, text })}`);
 }
 
 function hline(cls, text) {
@@ -136,6 +125,7 @@ function openHaggle() {
   say('A passenger is arguing the fare. The clock waits.');
 }
 
+const SETTLED = [(m) => `${m}, as I said. Now drive!`, (m) => `Good. ${m}. Let us go!`, (m) => `${m}. Now we understand each other.`];
 async function talk(said) {
   const h = g.haggle;
   if (!h || h.result || busy || !String(said).trim()) return;
@@ -144,7 +134,7 @@ async function talk(said) {
   const offer = /deal/i.test(said) && parseOffer(said) == null ? h.last : parseOffer(said);
   let reply;
   if (offer != null && offer <= h.last) {
-    reply = { decision: 'accept', price: h.last, line: `${money(h.last)}, as I said. Now drive!` }; // never below what they offered
+    reply = { decision: 'accept', price: h.last, line: SETTLED[h.rounds % SETTLED.length](money(h.last)) }; // never below what they offered
   } else {
     try {
       const r = await fetch('api/haggle', {
@@ -169,14 +159,21 @@ async function talk(said) {
   end.className = state;
   end.textContent = state === 'deal' ? `Deal: ${money(reply.price)}` : 'Got off';
   $('hquick').append(end);
-  setTimeout(() => {
+  const voice = playing;
+  const settled = performance.now();
+  const talking = () => voice && !muted && !voice.ended && !voice.error && (voice.currentTime > 0 ? !voice.paused : true);
+  const close = () => {
+    // long enough to read the last word and to hear it, but never more than nine seconds
+    const waited = performance.now() - settled;
+    if (waited < 2400 || (talking() && waited < 9000)) return setTimeout(close, 150);
     endHaggle(g);
     localStorage.setItem('hwindi-memory', JSON.stringify(g.memory));
     hagOpen = null;
     $('haggle').classList.remove('on');
     $('hsay').blur();
     say(state === 'deal' ? `Deal: ${money(reply.price)}. Drive on!` : 'The passenger got off. Seat empty.');
-  }, 2400); // long enough to read the last word
+  };
+  close();
 }
 
 $('hform').addEventListener('submit', (e) => {
@@ -453,7 +450,7 @@ function frame(now) {
   news();
   draw();
   showCard();
-  drive(Math.hypot(g.kombi.vx, g.kombi.vy), g.started && !g.over && !g.haggle);
+  drive(Math.hypot(g.kombi.vx, g.kombi.vy), g.started && !g.over, Boolean(g.haggle));
   requestAnimationFrame(frame);
 }
 $('today').textContent = `Today: ${today.name}. ${today.text}`;
