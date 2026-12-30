@@ -1,0 +1,14 @@
+{
+  // A second address for trying a build before it goes to the judge link: npx wrangler deploy -c wrangler.preview.jsonc
+  // dist/ (npm run build) is served as static files; src/worker.js answers /api/haggle and /api/voice.
+  // Secrets: AZURE_URL, AZURE_KEY, CARTESIA_KEY, ELEVEN_KEY, SIGN_KEY.
+  "name": "hwindi-preview",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // CAP counts calls per UTC day (CAPS in src/worker.js); past them the game's rules reply.
+  "kv_namespaces": [{ "binding": "CAP", "id": "bc9778c01a0d4dd3b1ffa59a851dc973" }],
+  // The exact count of spoken lines (VOICE in src/worker.js).
+  "durable_objects": { "bindings": [{ "name": "VOICE", "class_name": "Budget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
+}

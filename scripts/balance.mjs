@@ -1,82 +1,34 @@
-// Plays seeded rounds with four scripted drivers on every daily event and prints how the scores spread.
-// Usage: node scripts/balance.mjs [seeds]   (42 seeds = 1,008 rounds, a few seconds). Stops on any broken rule.
-import * as H from '../public/src/haggle.js';
-import { EVENTS } from '../public/src/events.js';
-import { STOPS, SEATS, step, serveStop, newGame, onRoad, endHaggle, endChange, rating, score } from '../public/src/game.js';
-
-const seeds = Number(process.argv[2] || 42);
-const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-
-function towards(k, s) {
-  const dx = s.x - k.x;
-  const dy = s.y - k.y;
-  const onH = [100, 300, 500].some((y) => Math.abs(k.y - y) < 22);
-  const onV = [120, 360, 600, 840].some((x) => Math.abs(k.x - x) < 22);
-  const along = Math.abs(dx) > 8 && (onH || Math.abs(dy) <= 8 || !onV);
-  return along ? { [dx > 0 ? 'right' : 'left']: true } : { [dy > 0 ? 'down' : 'up']: true };
-}
-
-// The stop worth driving to next: people to drop there, people to load there, and how far it is.
-function best(g) {
-  let pick = 0;
-  let top = -Infinity;
-  STOPS.forEach((s, i) => {
-    if (dist(s, g.kombi) < 25) return;
-    const off = g.aboard.filter((p) => p.to === s.id).length;
-    const v = off * 160 + Math.min(SEATS - g.aboard.length, g.waiting[s.id].length) * 90 - dist(s, g.kombi);
-    if (v > top) (top = v), (pick = i);
-  });
-  return pick;
-}
-
-const bots = {
-  careful: { next: best, change: (c) => c.right, ask: (h) => h.budget }, // plans, right change, fair fares
-  greedy: { next: best, change: (c) => Math.min(...c.options), ask: (h) => h.fare }, // plans, short-changes, full fare
-  loop: { next: (g, n) => (n + 1) % STOPS.length, change: (c) => c.right, ask: (h) => h.fare }, // the same circle
-  slow: { next: (g) => Math.floor(g.rand() * STOPS.length), change: () => null, ask: (h) => h.fare, pause: 2.5 }, // lost
-};
-
-function play(seed, event, bot) {
-  const g = newGame(seed, event);
+// Bots drive whole shifts on every day and print what they earn. node scripts/balance.mjs [seeds]
+import { newGame, step, autopilot, endHaggle, endChange, hoot, TICK } from '../sim/game.js';
+import { applyReply, localReply } from '../sim/haggle.js';
+import { DAYS } from '../sim/days.js';
+export function playShift(opt, skill = 1, watch) {
+  const g = newGame(opt);
   g.started = true;
-  let n = 0;
-  let pause = 0;
-  const dt = 1 / 30;
+  let hooted = null;
   while (!g.over) {
-    const k = g.kombi;
-    const s = STOPS[n];
     if (g.haggle) {
       const h = g.haggle;
-      let st = 'open';
-      while (st === 'open') st = H.applyReply(h, 'x', H.localReply(h, bot.ask(h), g.rand));
-      endHaggle(g);
-    } else if (g.change) {
-      const given = bot.change(g.change);
-      for (let i = 0; i < 60 && g.change; i++) step(g, {}, dt); // two seconds to do the sum
-      if (g.change && given != null) endChange(g, given);
-    } else if (pause > 0) {
-      pause -= dt;
-      step(g, {}, dt);
-    } else if (Math.hypot(s.x - k.x, s.y - k.y) < 20) {
-      k.vx *= 0.5;
-      k.vy *= 0.5;
-      if (serveStop(g)) (n = bot.next(g, n)), (pause = bot.pause || 0.4);
-      step(g, {}, dt);
-    } else step(g, towards(k, s), dt);
-    if (!onRoad(k.x, k.y) || g.aboard.length > SEATS || g.cash < 0) throw new Error(`rule broken: seed ${seed}, ${event.id}`);
+      let ask = h.last;
+      if (skill >= 1 && h.rounds < 1) ask = Math.min(h.fare, h.last + 0.2);
+      if (applyReply(h, `$${ask}`, localReply(h, ask, g.luck)) !== 'open') endHaggle(g);
+    }
+    if (g.change && g.change.left < 9) endChange(g, skill > 0.5 ? g.change.right : g.change.options[0]);
+    if (g.at && hooted !== g.at && skill >= 1) hoot(g), (hooted = g.at);
+    if (!g.at) hooted = null;
+    step(g, autopilot(g, skill), TICK);
+    if (watch) watch(g);
   }
-  const walked = g.events.filter((e) => e.kind === 'walked').reduce((a, e) => a + e.n, 0);
-  return { score: score(g), delivered: g.delivered, rating: rating(g), walked, rivals: g.rivals.reduce((a, r) => a + r.took, 0), people: g.pid };
+  return g;
 }
-
-const rows = [];
-for (let seed = 1; seed <= seeds; seed++) for (const e of EVENTS) for (const b in bots) rows.push({ bot: b, event: e.id, ...play(seed, e, bots[b]) });
-const mean = (l, k) => (l.reduce((a, r) => a + r[k], 0) / l.length).toFixed(1);
-function line(name, l) {
-  const v = l.map((r) => r.score).sort((a, b) => a - b);
-  const q = (p) => String(v[Math.floor(v.length * p)]).padStart(5);
-  console.log(`${name.padEnd(20)} score low ${q(0.1)}  middle ${q(0.5)}  high ${q(0.9)}   carried ${mean(l, 'delivered')}  rivals ${mean(l, 'rivals')}  walked off ${mean(l, 'walked')}  of ${mean(l, 'people')}  rating ${mean(l, 'rating')}`);
+if (process.argv[1].endsWith('balance.mjs')) {
+  const n = Number(process.argv[2] || 6);
+  console.log('day  skill  cash (min avg max)  target  met  carried  rivals  rating  crashes holes close late reds');
+  for (const day of DAYS)
+    for (const skill of [0.35, 1]) {
+      const r = Array.from({ length: n }, (_, i) => playShift({ seed: i + 1, day }, skill));
+      const a = (f) => (r.reduce((s, g) => s + f(g), 0) / n).toFixed(1);
+      const c = r.map((g) => g.cash).sort((x, y) => x - y);
+      console.log(day.id, skill, c[0].toFixed(1), a((g) => g.cash), c[n - 1].toFixed(1), ' ', day.target, r.filter((g) => g.cash >= day.target).length + '/' + n, ' ', a((g) => g.delivered), a((g) => g.rivals[0].took) + '+' + a((g) => g.rivals[1].took), a((g) => g.rating), ' ', a((g) => g.stats.crashes), a((g) => g.stats.holes), a((g) => g.stats.close), a((g) => g.stats.late), a((g) => g.stats.reds));
+    }
 }
-console.log(`${rows.length} rounds, no rule broken`);
-for (const b in bots) line(b, rows.filter((r) => r.bot === b));
-for (const e of EVENTS) line(`careful, ${e.id}`, rows.filter((r) => r.bot === 'careful' && r.event === e.id));

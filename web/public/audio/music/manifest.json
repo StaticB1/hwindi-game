@@ -1,0 +1,42 @@
+{
+ "title": {
+  "file": "title.mp3",
+  "loopStart": 0.25,
+  "loopEnd": 47.91753
+ },
+ "drive": [
+  {
+   "file": "drive-1-radio.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 41.39304
+  },
+  {
+   "file": "drive-2-bass.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 41.39304
+  },
+  {
+   "file": "drive-3-bright.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 41.39304
+  }
+ ],
+ "derby": [
+  {
+   "file": "derby-1-radio.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 33.56875
+  },
+  {
+   "file": "derby-2-bass.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 33.56875
+  },
+  {
+   "file": "derby-3-bright.mp3",
+   "loopStart": 0.25,
+   "loopEnd": 33.56875
+  }
+ ],
+ "about": "drive and derby are each one recording split in three bands of equal length that start together: 1 always (the dashboard radio), 2 as the vibe passes about 30, 3 past about 60. derby is for Friday and Saturday."
+}

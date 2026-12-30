@@ -1,0 +1,35 @@
+{
+  "gogo": {
+    "by": "cartesia",
+    "id": "7348f896-8516-4382-9c8f-ad2aee1ffedc",
+    "speed": 0.85,
+    "gain": 0.74
+  },
+  "nurse": {
+    "by": "cartesia",
+    "id": "33d406dd-ff6f-4be7-a7f5-8b1ba183b3e4",
+    "speed": 0.95,
+    "gain": 0.84
+  },
+  "preacher": {
+    "by": "cartesia",
+    "id": "68db3d29-e0ab-4d4f-a5d5-e34ee47d38b7",
+    "speed": 0.85,
+    "gain": 1
+  },
+  "student": {
+    "by": "eleven",
+    "id": "KlKG22D5XnjvHV5Rx0OW",
+    "gain": 0.76
+  },
+  "clerk": {
+    "by": "eleven",
+    "id": "fWYTE5MX380vmPkF965e",
+    "gain": 1.12
+  },
+  "vendor": {
+    "by": "eleven",
+    "id": "0AeLr5TUh8FU9fNHVQz9",
+    "gain": 1.32
+  }
+}

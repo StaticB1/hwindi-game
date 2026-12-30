@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hwindi — The Kombi Game · Statotech Systems</title>
+<style>
+@font-face{font-family:Display;src:url({{headline}});font-weight:900;font-style:italic}
+@font-face{font-family:Body;src:url({{body}});font-weight:600}
+@page{size:16in 9in;margin:0}
+:root{--gold:#ffbf23;--ink:#18172c;--cream:#fff4d6;--orange:#ff5827;--green:#59e5b4}
+*{box-sizing:border-box}
+body,h1,p{margin:0}
+body{font:600 36px/1.22 Body;color:var(--cream);-webkit-print-color-adjust:exact;counter-reset:page-no}
+section{position:relative;isolation:isolate;overflow:hidden;width:1536px;height:864px;background:var(--ink);break-after:page;counter-increment:page-no}
+section:last-child{break-after:auto}
+section:not(:first-child):not(:last-child):after{content:counter(page-no,decimal-leading-zero);position:absolute;bottom:24px;right:27px;z-index:6;padding:6px 12px 9px;background:var(--ink);color:var(--gold);font:italic 900 26px/1 Display;transform:skew(-7deg);box-shadow:5px 0 var(--gold)}
+img{display:block;width:100%;height:100%;object-fit:cover}
+.full,.wash,.copy{position:absolute;inset:0}
+.full{z-index:-2}
+.wash{z-index:-1}
+h1,strong,b{font:italic 900 126px/.94 Display;text-transform:uppercase}
+h1{letter-spacing:-.012em}
+strong{color:var(--gold);font-size:inherit}
+p{margin-top:30px;text-wrap:balance}
+.stripe{display:block;background:var(--gold);transform:skew(-12deg);width:142px;height:13px;margin-bottom:28px;box-shadow:49px 0 var(--orange)}
+.street .wash{background:linear-gradient(29deg,#121126 3%,#18172cc4 20%,transparent 54%)}
+.street .copy{inset:auto auto 78px 78px;transform:rotate(-4deg)}
+.street h1{font-size:182px;text-shadow:5px 9px var(--ink)}
+.street p{margin-top:14px}
+.days{background:var(--gold);color:var(--ink);display:flex;align-items:center;gap:55px;padding:0 56px 0 66px}
+.days img{width:1030px;height:auto;box-shadow:0 0 0 11px var(--ink),-19px 24px var(--orange)}
+.days h1{font-size:154px;line-height:.88}
+.days div{flex:1;transform:rotate(-4deg)}
+.days strong{display:block;color:var(--cream);font-size:315px;text-shadow:-9px 13px var(--ink);margin:-58px 0 27px}
+.days p{max-width:250px;font-size:42px}
+.rivals .cut{position:absolute;inset:0;clip-path:polygon(0 0,55% 0,46% 100%,0 100%);background:var(--gold)}
+.rivals .cut img{position:absolute;left:-656px;clip-path:polygon(0 0,96.8% 0,87.8% 100%,0 100%)}
+.rivals .full{left:750px}
+.rivals .copy{inset:auto auto 75px 50%;transform:translateX(-50%) rotate(-4deg);width:max-content;background:var(--ink);padding:10px 41px 22px;box-shadow:-10px 10px var(--orange)}
+.rivals h1{font-size:106px}
+.regulars .scene{height:630px;object-position:50% 54%}
+.regulars .wash{z-index:0;background:linear-gradient(90deg,#121126fa 0%,#121126cd 17%,transparent 53%);height:630px}
+.regulars .copy{inset:101px auto auto 69px;width:460px}
+.regulars h1{font-size:110px}
+section.regulars:not(:first-child):not(:last-child):after{bottom:258px}
+.cast{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;border-top:10px solid var(--gold);height:234px}
+.cast img{min-width:0;height:224px}
+.talk .wash{background:linear-gradient(0deg,#141329fa 4%,transparent 22%,transparent 79%,#141329f5 97%)}
+.line{position:absolute;left:80px;right:80px;display:flex;justify-content:space-between;align-items:center}
+.line h1{font-size:88px}
+.line p{margin:0;font-size:37px;text-align:right;max-width:775px}
+.talk .line h1{font-size:80px}.talk .line p{max-width:880px;font-size:35px}
+.written{top:24px}.spoken{bottom:29px;right:122px}
+.money{display:flex;align-items:center;padding-left:76px;background:#2f2b4a}
+.money .copy{position:relative;flex:none;width:490px;z-index:1;order:-1}
+.money h1{font-size:105px}
+.money p{width:435px;font-size:34px;text-wrap:pretty}
+.money img{width:902px;height:auto;position:relative;z-index:1;border-radius:16px;box-shadow:0 12px #151025,0 15px 60px #16162966}
+.money .wash{background:linear-gradient(110deg,transparent 52%,var(--orange) 52% 53.2%,var(--gold) 53.2%)}
+.change .wash{background:linear-gradient(0deg,var(--ink) 0%,#18172cfa 20%,transparent 40%)}
+.change .line{bottom:77px;align-items:flex-end}
+.change h1{font-size:107px}.change p{font-size:34px}
+.change strong,.change b{text-transform:none}
+.change b{font-size:50px;color:var(--green)}
+.systems .wash{background:linear-gradient(-90deg,#14132bf5 4%,#18172ce3 24%,transparent 63%)}
+.systems .copy{inset:169px 76px auto auto;width:602px;text-align:right}
+.systems h1{font-size:96px}
+.systems p{margin-top:39px;font-size:35px;text-wrap:pretty}
+.end .wash{background:linear-gradient(90deg,#14132bf7 0%,#14132be0 23%,transparent 69%),linear-gradient(0deg,#14132bec,transparent 31%)}
+.end .copy{inset:168px auto auto 84px}
+.end h1{font-size:148px;transform:rotate(-5deg);margin-bottom:71px;text-shadow:0 7px var(--orange),-7px 13px var(--ink)}
+a{display:block;color:var(--cream);text-decoration:none;font:600 36px Body;width:max-content;margin-top:22px}
+a b{font-size:38px;color:var(--gold);display:inline-block;width:103px}
+.end p{position:absolute;bottom:64px;left:84px;font-size:30px}
+</style>
+<section>[cover]</section>
+<section class="street">[heights full]<div class="wash"></div>
+  <div class="copy"><h1><strong>10</strong> stops.</h1><p>An invented southern African town.</p></div>
+</section>
+<section class="days">
+  <div><h1><strong>6</strong> days.</h1><p>A target for each day.</p></div>[shift]
+</section>
+<section class="rivals">[no-hurry full]<div class="cut">[fast-lane]</div>
+  <div class="copy"><h1><strong>Two</strong> rival kombis.</h1></div>
+</section>
+<section class="regulars">[rank scene]<div class="wash"></div>
+  <div class="copy"><i class="stripe"></i><h1><strong>Six</strong><br>regulars.</h1><p>They remember how you treated them.</p></div>
+  <div class="cast">[gogo][student][vendor][clerk][nurse][preacher]</div>
+</section>
+<section class="talk">[offer full]<div class="wash"></div>
+  <div class="line written"><h1>Written <strong>live.</strong></h1><p>gpt-5.4-mini writes the passenger’s reply.</p></div>
+  <div class="line spoken"><h1>Spoken <strong>live.</strong></h1><p>In a voice cast for that passenger, by Cartesia or ElevenLabs.</p></div>
+</section>
+<section class="money">[counter]<div class="wash"></div>
+  <div class="copy"><i class="stripe"></i><h1>Six hidden<br><strong>purses.</strong></h1><p>The game checks every reply against its money rules.</p><p>Whatever you say, nobody pays past their limit.</p></div>
+</section>
+<section class="change">[zig full]<div class="wash"></div>
+  <div class="line"><h1><strong>Multi-currency</strong> fares.</h1><p><b>Count the change while you drive</b><br>Official rate, 21 December 2026<br>Source: ZimRate</p></div>
+</section>
+<section class="systems">[rain full]<div class="wash"></div>
+  <div class="copy"><h1>The whole city,<br><strong>modelled<br>in code.</strong></h1><p>Bots test the deterministic core.</p><p>Offline, passengers use set lines.</p></div>
+</section>
+<section class="end">[bend full]<div class="wash"></div>
+  <div class="copy"><h1>Hwindi</h1>
+    <a href="https://hwindi-game.statotech.workers.dev"><b>Play</b>hwindi-game.statotech.workers.dev</a>
+    <a href="https://github.com/StaticB1/hwindi-game"><b>Code</b>github.com/StaticB1/hwindi-game</a>
+  </div>
+  <p>Made by Statotech Systems with Claude Code and GPT-6.3 Astra.</p>
+</section>
+</html>

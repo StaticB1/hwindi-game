@@ -1,0 +1,19 @@
+[
+ {"scene": "open", "music": "title", "cap": ["Every city runs on somebody", "Here it is the hwindi: the one who fills the kombi and collects the fares."], "capTo": 5.6, "to": 6.5},
+ {"scene": "title", "music": "title", "to": 1.6},
+ {"scene": "rank", "music": "drive", "cap": ["Drive. Hoot. Fill 14 seats.", "Two rival kombis want the same people."], "at": "high", "capFrom": 0.4, "capTo": 4.4, "from": 1.0, "to": 6.55},
+ {"scene": "gogo", "music": "drive", "from": 1.54, "to": 6.1, "cap": ["Then someone argues the fare", ""], "at": "fare", "capFrom": 0.3},
+ {"scene": "gogo", "music": "drive", "from": 7.2, "to": 14.4, "cap": ["Say anything", "A language model answers, out loud, live."], "at": "fare", "capFrom": 0.4, "capTo": 6.7},
+ {"scene": "gogo", "music": "drive", "from": 16.23, "to": 20.47},
+ {"scene": "goats", "music": "drive", "cap": ["Goats.", ""]},
+ {"scene": "jump", "music": "drive", "from": 0.97, "to": 4.5, "capFrom": 1.2, "cap": ["Take the railway line flat out", "Four springs, five gears, and the weight of everyone aboard."], "at": "top"},
+ {"scene": "rain", "music": "drive", "to": 2.6, "cap": ["Six days. One of them wet.", ""], "at": "high"},
+ {"scene": "change", "music": "drive", "to": 5.97, "cap": ["Count the change", "Multi-currency fares, at the official rate."], "at": "high"},
+ {"scene": "cheat", "music": "drive", "from": 6.4, "cap": ["Try to trick them", "The model does the talking. The game holds the purse."], "at": "fare", "capFrom": 0.5, "to": 14.9},
+ {"scene": "garage", "music": "drive", "to": 2.8, "cap": ["Spend what you earn", ""], "at": "under"},
+ {"scene": "derby", "music": "derby", "cap": ["Saturday: beat Fast Lane", ""], "at": "high", "capFrom": 0.6, "capTo": 3.4, "to": 4.8},
+ {"scene": "again", "music": "derby", "cap": ["They remember you", "Yesterday you left Gogo at the roadside."], "at": "fare", "capFrom": 0.8, "capTo": 7, "from": 1.54, "to": 12.5},
+ {"scene": "phone", "music": "derby", "to": 3.4, "cap": ["On a phone too", "No download, no account."], "at": "side"},
+ {"scene": "king", "music": "derby", "to": 2.2},
+ {"scene": "end", "music": "title", "to": 3.7, "cap": ["", "Play it now: hwindi-game.statotech.workers.dev<br>Voices: ElevenLabs and Cartesia"], "at": "under", "capFrom": 0.6}
+]
